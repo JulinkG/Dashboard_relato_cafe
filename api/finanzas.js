@@ -1,65 +1,60 @@
-// Finanzas del día: apertura, ingresos, gastos y cierre de caja, guardados en Redis.
+// Finanzas del día: apertura, ingresos, gastos y cierre de caja, guardados en la hoja de Google
+// "Relato café · Finanzas" a través de su Apps Script (ver apps-script/Codigo.gs).
 //   GET  /api/finanzas?fecha=YYYY-MM-DD → el día
 //   GET  /api/finanzas?mes=YYYY-MM      → resumen por día del mes
 //   POST /api/finanzas { accion, fecha, ... } → abrir | movimiento | borrar | cerrar | reabrir | config
 import { randomUUID } from "node:crypto";
 import { exigirSesion } from "./_sesion.js";
-import { redis, json } from "./_redis.js";
+import { hoja } from "./_hoja.js";
 
-const P = "relato:";
-const kApertura = (f) => `${P}dia:${f}:apertura`;
-const kMovs = (f) => `${P}dia:${f}:movs`;
-const kCierre = (f) => `${P}dia:${f}:cierre`;
-const kConfig = `${P}config`;
+// 0 = domingo … 6 = sábado. Relato abre de lunes a sábado.
+const DIAS_LABORALES = [1, 2, 3, 4, 5, 6];
 
-export const CONFIG_INICIAL = {
-  fijos: [
-    { nombre: "Luz", monto: 400 },
-    { nombre: "Agua", monto: 300 },
-    { nombre: "Reparaciones varias", monto: 1000 },
-  ],
-  // 0 = domingo … 6 = sábado. Relato abre de lunes a sábado.
-  diasLaborales: [1, 2, 3, 4, 5, 6],
+// clave interna ↔ texto que se ve en la hoja
+const TIPOS = { ingreso: "Ingreso", gasto: "Gasto" };
+const METODOS = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia" };
+const CATEGORIAS = { insumos: "Compra de insumos", operacion: "Operación", fijo: "Pago de costo fijo", otro: "Otro" };
+const clave = (mapa, v) => {
+  const t = String(v ?? "").trim().toLowerCase();
+  return Object.keys(mapa).find((k) => k === t || mapa[k].toLowerCase() === t) || null;
 };
-
-const METODOS = ["efectivo", "tarjeta", "transferencia"];
-const CATEGORIAS = ["insumos", "operacion", "fijo", "otro"];
 
 function fechaValida(f) {
   if (typeof f !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
   const d = new Date(f + "T12:00:00Z");
   return !isNaN(d) && d.toISOString().slice(0, 10) === f;
 }
-
 const dinero = (v) => {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[$,\s]/g, ""));
   return isFinite(n) && n >= 0 && n <= 10_000_000 ? Math.round(n * 100) / 100 : null;
 };
 const texto = (v, max = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-
+const r2 = (n) => Math.round(n * 100) / 100;
 const horaMx = () =>
   new Date().toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "numeric", minute: "2-digit" });
 
-async function leerConfig() {
-  const [c] = await redis(["GET", kConfig]);
-  const cfg = json(c);
-  return cfg && Array.isArray(cfg.fijos) ? { ...CONFIG_INICIAL, ...cfg } : CONFIG_INICIAL;
+const configDe = (d) => ({ fijos: (d.fijos || []).filter((f) => f.nombre && isFinite(f.monto)), diasLaborales: DIAS_LABORALES });
+
+function movimientosDe(d) {
+  return (d.movimientos || [])
+    .map((m) => ({
+      id: m.id,
+      fecha: m.fecha,
+      tipo: clave(TIPOS, m.tipo),
+      monto: dinero(m.monto) ?? 0,
+      metodo: clave(METODOS, m.metodo) || "efectivo",
+      categoria: clave(CATEGORIAS, m.categoria) || (clave(TIPOS, m.tipo) === "gasto" ? "otro" : undefined),
+      concepto: texto(m.concepto),
+      por: texto(m.por, 40),
+      hora: texto(m.hora, 20),
+      ts: m.ts || 0,
+    }))
+    .filter((m) => m.tipo);
 }
 
-async function leerDia(fecha) {
-  const [a, m, c] = await redis(["GET", kApertura(fecha)], ["HGETALL", kMovs(fecha)], ["GET", kCierre(fecha)]);
-  const movimientos = [];
-  for (let i = 0; i < (m || []).length; i += 2) {
-    const mov = json(m[i + 1]);
-    if (mov) movimientos.push({ id: m[i], ...mov });
-  }
-  movimientos.sort((x, y) => (x.ts || 0) - (y.ts || 0));
-  return { fecha, apertura: json(a), movimientos, cierre: json(c) };
-}
-
-function resumen(dia) {
+function resumen(movimientos) {
   const r = { ingresos: 0, gastos: 0, gastosInsumos: 0, gastosFijos: 0, ingresosEfectivo: 0, gastosEfectivo: 0 };
-  for (const m of dia.movimientos) {
+  for (const m of movimientos) {
     if (m.tipo === "ingreso") {
       r.ingresos += m.monto;
       if (m.metodo === "efectivo") r.ingresosEfectivo += m.monto;
@@ -70,25 +65,48 @@ function resumen(dia) {
       if (m.metodo === "efectivo") r.gastosEfectivo += m.monto;
     }
   }
-  for (const k in r) r[k] = Math.round(r[k] * 100) / 100;
+  for (const k in r) r[k] = r2(r[k]);
   return r;
 }
 
-async function leerMes(mes) {
+// Respuesta del Apps Script → el día como lo usa la página.
+function diaDe(fecha, d) {
+  const fila = (d.dias || []).find((x) => x.fecha === fecha);
+  const movimientos = movimientosDe(d).filter((m) => m.fecha === fecha).sort((a, b) => a.ts - b.ts);
+  const fondo = fila ? dinero(fila.fondo) : null;
+  const contado = fila ? dinero(fila.contado) : null;
+  return {
+    fecha,
+    apertura: fondo != null ? { fondo, por: texto(fila.abrio, 40), hora: texto(fila.horaApertura, 20) } : null,
+    cierre:
+      contado != null
+        ? { contado, esperado: dinero(fila.esperado) ?? 0, diferencia: Number(fila.diferencia) || 0, por: texto(fila.cerro, 40), hora: texto(fila.horaCierre, 20) }
+        : null,
+    movimientos,
+    resumen: resumen(movimientos),
+    config: configDe(d),
+  };
+}
+
+function mesDe(mes, d) {
   const [y, m] = mes.split("-").map(Number);
-  const dias = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const fechas = Array.from({ length: dias }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`);
-  const res = await redis(...fechas.flatMap((f) => [["GET", kApertura(f)], ["HGETALL", kMovs(f)], ["GET", kCierre(f)]]));
-  return fechas.map((fecha, i) => {
-    const [a, mv, c] = res.slice(i * 3, i * 3 + 3);
-    const movimientos = [];
-    for (let j = 0; j < (mv || []).length; j += 2) {
-      const x = json(mv[j + 1]);
-      if (x) movimientos.push(x);
-    }
-    const ap = json(a);
-    return { fecha, abierto: !!ap, cerrado: !!json(c), fondo: ap ? ap.fondo : null, movimientos: movimientos.length, ...resumen({ movimientos }) };
-  });
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const movs = movimientosDe(d);
+  const dias = [];
+  for (let i = 1; i <= n; i++) {
+    const fecha = `${mes}-${String(i).padStart(2, "0")}`;
+    const fila = (d.dias || []).find((x) => x.fecha === fecha);
+    const mv = movs.filter((x) => x.fecha === fecha);
+    dias.push({
+      fecha,
+      abierto: !!fila && dinero(fila.fondo) != null,
+      cerrado: !!fila && dinero(fila.contado) != null,
+      fondo: fila ? dinero(fila.fondo) : null,
+      movimientos: mv.length,
+      ...resumen(mv),
+    });
+  }
+  return { mes, dias, config: configDe(d) };
 }
 
 export default async function handler(req, res) {
@@ -100,12 +118,10 @@ export default async function handler(req, res) {
       const { fecha, mes } = req.query || {};
       if (mes) {
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return res.status(400).json({ error: "Mes inválido." });
-        const [dias, config] = await Promise.all([leerMes(mes), leerConfig()]);
-        return res.status(200).json({ mes, dias, config });
+        return res.status(200).json(mesDe(mes, await hoja("leer", { desde: `${mes}-01`, hasta: `${mes}-31` })));
       }
       if (!fechaValida(fecha)) return res.status(400).json({ error: "Fecha inválida." });
-      const [dia, config] = await Promise.all([leerDia(fecha), leerConfig()]);
-      return res.status(200).json({ ...dia, resumen: resumen(dia), config });
+      return res.status(200).json(diaDe(fecha, await hoja("leer", { desde: fecha, hasta: fecha })));
     }
 
     if (req.method !== "POST") {
@@ -119,58 +135,60 @@ export default async function handler(req, res) {
         .slice(0, 20)
         .map((f) => ({ nombre: texto(f && f.nombre, 60), monto: dinero(f && f.monto) }))
         .filter((f) => f.nombre && f.monto != null);
-      const cfg = { ...(await leerConfig()), fijos };
-      await redis(["SET", kConfig, JSON.stringify(cfg)]);
-      return res.status(200).json({ config: cfg });
+      const d = await hoja("fijos", { fijos });
+      return res.status(200).json({ config: configDe(d) });
     }
 
     const fecha = b.fecha;
     if (!fechaValida(fecha)) return res.status(400).json({ error: "Fecha inválida." });
-    const sello = { por: usuario, hora: horaMx(), ts: Date.now() };
+    const sello = { por: usuario, hora: horaMx() };
+    let d;
 
     switch (b.accion) {
       case "abrir": {
         const fondo = dinero(b.fondo);
         if (fondo == null) return res.status(400).json({ error: "Escribe el fondo de caja con el que abres (puede ser 0)." });
-        await redis(["SET", kApertura(fecha), JSON.stringify({ fondo, ...sello })]);
+        d = await hoja("abrir", { fecha, fondo, ...sello });
         break;
       }
       case "movimiento": {
-        const tipo = b.tipo === "gasto" ? "gasto" : b.tipo === "ingreso" ? "ingreso" : null;
+        const tipo = TIPOS[b.tipo] ? b.tipo : null;
         const monto = dinero(b.monto);
         if (!tipo) return res.status(400).json({ error: "Tipo de movimiento inválido." });
         if (!monto) return res.status(400).json({ error: "Escribe un monto mayor a 0." });
-        const metodo = METODOS.includes(b.metodo) ? b.metodo : "efectivo";
-        const mov = { tipo, monto, metodo, concepto: texto(b.concepto), ...sello };
+        const metodo = METODOS[b.metodo] ? b.metodo : "efectivo";
+        const concepto = texto(b.concepto);
+        let categoria = "";
         if (tipo === "gasto") {
-          mov.categoria = CATEGORIAS.includes(b.categoria) ? b.categoria : "operacion";
-          if (!mov.concepto) return res.status(400).json({ error: "Escribe en qué se gastó." });
+          if (!concepto) return res.status(400).json({ error: "Escribe en qué se gastó." });
+          categoria = CATEGORIAS[CATEGORIAS[b.categoria] ? b.categoria : "operacion"];
         }
-        await redis(["HSET", kMovs(fecha), randomUUID(), JSON.stringify(mov)]);
+        d = await hoja("movimiento", {
+          id: randomUUID(), fecha, tipo: TIPOS[tipo], monto, metodo: METODOS[metodo], categoria, concepto, ...sello,
+        });
         break;
       }
       case "borrar": {
-        if (typeof b.id !== "string" || !b.id) return res.status(400).json({ error: "Falta el movimiento." });
-        await redis(["HDEL", kMovs(fecha), b.id]);
+        if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return res.status(400).json({ error: "Falta el movimiento." });
+        d = await hoja("borrar", { fecha, id: b.id });
         break;
       }
       case "cerrar": {
         const contado = dinero(b.contado);
         if (contado == null) return res.status(400).json({ error: "Escribe cuánto efectivo contaste en caja." });
-        const dia = await leerDia(fecha);
-        const r = resumen(dia);
-        const esperado = Math.round(((dia.apertura?.fondo || 0) + r.ingresosEfectivo - r.gastosEfectivo) * 100) / 100;
-        await redis(["SET", kCierre(fecha), JSON.stringify({ contado, esperado, diferencia: Math.round((contado - esperado) * 100) / 100, ...sello })]);
+        const dia = diaDe(fecha, await hoja("leer", { desde: fecha, hasta: fecha }));
+        if (!dia.apertura) return res.status(400).json({ error: "Primero abre el día." });
+        const esperado = r2(dia.apertura.fondo + dia.resumen.ingresosEfectivo - dia.resumen.gastosEfectivo);
+        d = await hoja("cerrar", { fecha, esperado, contado, diferencia: r2(contado - esperado), ...sello });
         break;
       }
       case "reabrir":
-        await redis(["DEL", kCierre(fecha)]);
+        d = await hoja("reabrir", { fecha });
         break;
       default:
         return res.status(400).json({ error: "Acción desconocida." });
     }
-    const [dia, config] = await Promise.all([leerDia(fecha), leerConfig()]);
-    return res.status(200).json({ ...dia, resumen: resumen(dia), config });
+    return res.status(200).json(diaDe(fecha, d));
   } catch (e) {
     return res.status(e.code === "config" ? 500 : 502).json({ error: e.message, code: e.code || "error" });
   }

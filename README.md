@@ -6,7 +6,8 @@ Control del negocio de Relato café con dos pestañas: **Finanzas** e **Inventar
 
 - **Apertura del día:** fondo de caja con el que se abre.
 - **Ingresos y gastos:** monto total de ventas (por método: efectivo, tarjeta, transferencia) y gastos
-  con tipo: *Compra de insumos*, *Operación*, *Pago de costo fijo* u *Otro*. Se guardan en Upstash Redis.
+  con tipo: *Compra de insumos*, *Operación*, *Pago de costo fijo* u *Otro*. Se guardan en una hoja de
+  Google en tu Drive (pestañas *Días*, *Movimientos* y *Costos fijos*) mediante un Apps Script.
 - **Ganancia del día** = ingresos − todos los gastos.
 - **Ganancia neta** = ingresos − costo de insumos − gastos de operación y otros − costos fijos del día.
   - *Costo de insumos* = ingresos × **food cost del menú**: costo de cada receta (hoja Recetas × precios de
@@ -41,8 +42,9 @@ assets/finanzas.css Pestañas y vista de Finanzas
 assets/app.js       Sesión, pestañas e Inventario
 assets/finanzas.js  Finanzas: día, cierre, neta, mes y costos fijos
 api/_excel.js       Descarga el Excel: Insumos, y food cost con Productos, Recetas y Parámetros
-api/_redis.js       Cliente REST de Upstash Redis
+api/_hoja.js        Llama al Apps Script de la hoja de Finanzas
 api/finanzas.js     GET/POST /api/finanzas → día, mes y acciones (abrir, movimiento, cerrar…)
+apps-script/Codigo.gs  Se pega en la hoja de Google: guarda y lee las finanzas
 api/_sesion.js      Usuarios, cookie firmada y verificación de sesión
 api/sesion.js       GET/POST/DELETE /api/sesion → ver, entrar y salir
 api/insumos.js      GET  /api/insumos → catálogo en JSON
@@ -64,15 +66,27 @@ scripts/probar-excel.js  Prueba local de la lectura del Excel
    | `DASHBOARD_USUARIOS` | `usuario:contraseña` separados por coma (tú y tu socia) |
    | `SESSION_SECRET` | Texto aleatorio de 32+ caracteres (ver `.env.example`) |
    | `EXCEL_FILE_ID`  | ID del Excel en Drive                              |
-   | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Las pone Vercel al conectar Upstash Redis (paso 4) |
+   | `FINANZAS_URL`   | URL `/exec` del Apps Script de la hoja de Finanzas (paso 4) |
+   | `FINANZAS_TOKEN` | La misma clave que `TOKEN` en el Apps Script (paso 4) |
    | `RESEND_API_KEY` | API key de Resend                                  |
    | `TICKET_TO`      | Correo que recibe el ticket                        |
    | `RESEND_FROM`    | Opcional. Por defecto `Relato café <onboarding@resend.dev>` |
 
-4. **Base de datos para Finanzas.** En Vercel → tu proyecto → Storage → Create Database → *Upstash for
-   Redis* (plan gratis) → Connect Project. Vercel agrega solas las variables `KV_REST_API_URL` y
-   `KV_REST_API_TOKEN` (también se aceptan `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
-   Después haz Redeploy.
+4. **Hoja de Finanzas en Drive.**
+   1. Crea una hoja de cálculo de Google nueva (sheets.new), por ejemplo `Relato_Finanzas`.
+      No hace falta compartirla con nadie.
+   2. Extensiones → Apps Script. Borra el código y pega completo `apps-script/Codigo.gs`. Guarda.
+   3. Genera una clave: `node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`.
+      En Apps Script → Configuración del proyecto (engrane) → Propiedades de la secuencia de comandos →
+      Agregar propiedad: `TOKEN` = esa clave.
+   4. Implementar → Nueva implementación → Tipo: *Aplicación web* · Ejecutar como: *Yo* ·
+      Quién tiene acceso: *Cualquier persona* → Implementar → Autoriza con tu cuenta de Google.
+   5. Copia la URL que termina en `/exec`. En Vercel: `FINANZAS_URL` = esa URL y
+      `FINANZAS_TOKEN` = la misma clave. Haz Redeploy.
+
+   La URL sola no da acceso: sin la clave el Apps Script no lee ni escribe nada. Las pestañas *Días*,
+   *Movimientos* y *Costos fijos* se crean solas con el primer uso. Si cambias el código del Apps Script,
+   usa Implementar → Administrar implementaciones → editar → *Nueva versión* para conservar la misma URL.
 5. **Desplegar.** En vercel.com → Add New → Project → importa `JulinkG/Dashboard_relato_cafe`.
    Framework: *Other*, sin comando de build. Vercel detecta `index.html` y la carpeta `api/`.
 

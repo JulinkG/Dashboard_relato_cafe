@@ -1,0 +1,178 @@
+/**
+ * Relato café · Finanzas
+ * Puente entre el dashboard (Vercel) y esta hoja de cálculo.
+ *
+ * Instalación (una sola vez):
+ *  1. En esta hoja: Extensiones → Apps Script. Borra lo que haya y pega este archivo completo.
+ *  2. Configuración del proyecto (engrane) → Propiedades de la secuencia de comandos →
+ *     Agregar propiedad: TOKEN = la misma clave que pongas en Vercel como FINANZAS_TOKEN.
+ *  3. Implementar → Nueva implementación → Tipo: Aplicación web.
+ *     Ejecutar como: Yo · Quién tiene acceso: Cualquier persona → Implementar → Autorizar.
+ *  4. Copia la URL que termina en /exec y ponla en Vercel como FINANZAS_URL.
+ *
+ * Crea solas las pestañas "Días", "Movimientos" y "Costos fijos" la primera vez.
+ * Puedes leer y filtrar las pestañas; evita cambiar los encabezados o el orden de las columnas.
+ */
+
+const HOJAS = { dias: "Días", movs: "Movimientos", fijos: "Costos fijos" };
+const ENCABEZADOS = {
+  dias: ["Fecha", "Fondo de apertura", "Abrió", "Hora de apertura", "Efectivo esperado", "Efectivo contado", "Diferencia", "Cerró", "Hora de cierre"],
+  movs: ["ID", "Fecha", "Tipo", "Monto", "Método", "Categoría", "Concepto", "Anotó", "Hora", "Registrado"],
+  fijos: ["Concepto", "Monto mensual"],
+};
+const FIJOS_INICIALES = [["Luz", 400], ["Agua", 300], ["Reparaciones varias", 1000]];
+const MONEDA = '"$"#,##0.00';
+
+function doGet() {
+  return salida({ ok: true, app: "Relato café · Finanzas" });
+}
+
+function doPost(e) {
+  let b;
+  try {
+    b = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return salida({ error: "Petición inválida." });
+  }
+  const token = PropertiesService.getScriptProperties().getProperty("TOKEN");
+  if (!token || b.token !== token) return salida({ error: "La clave FINANZAS_TOKEN no coincide con la TOKEN del Apps Script.", code: "token" });
+  const accion = ACCIONES[b.accion];
+  if (!accion) return salida({ error: "Acción desconocida." });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    return salida(accion(b));
+  } catch (err) {
+    return salida({ error: String((err && err.message) || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+const ACCIONES = {
+  leer: (b) => leer(b.desde, b.hasta),
+
+  abrir(b) {
+    const h = hoja("dias");
+    const fila = buscar(h, 1, b.fecha) || nuevaFila(h, [b.fecha, "", "", "", "", "", "", "", ""]);
+    h.getRange(fila, 2, 1, 3).setValues([[b.fondo, b.por, b.hora]]);
+    return leer(b.fecha, b.fecha);
+  },
+
+  cerrar(b) {
+    const h = hoja("dias");
+    const fila = buscar(h, 1, b.fecha) || nuevaFila(h, [b.fecha, "", "", "", "", "", "", "", ""]);
+    h.getRange(fila, 5, 1, 5).setValues([[b.esperado, b.contado, b.diferencia, b.por, b.hora]]);
+    return leer(b.fecha, b.fecha);
+  },
+
+  reabrir(b) {
+    const h = hoja("dias");
+    const fila = buscar(h, 1, b.fecha);
+    if (fila) h.getRange(fila, 5, 1, 5).clearContent();
+    return leer(b.fecha, b.fecha);
+  },
+
+  movimiento(b) {
+    const h = hoja("movs");
+    nuevaFila(h, [b.id, b.fecha, b.tipo, b.monto, b.metodo, b.categoria || "", b.concepto || "", b.por, b.hora, new Date()]);
+    return leer(b.fecha, b.fecha);
+  },
+
+  borrar(b) {
+    const h = hoja("movs");
+    const fila = buscar(h, 1, b.id);
+    if (fila) h.deleteRow(fila);
+    return leer(b.fecha, b.fecha);
+  },
+
+  fijos(b) {
+    const h = hoja("fijos");
+    if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 2).clearContent();
+    const filas = (b.fijos || []).map((f) => [f.nombre, f.monto]);
+    if (filas.length) h.getRange(2, 1, filas.length, 2).setValues(filas);
+    return { fijos: leerFijos() };
+  },
+};
+
+function leer(desde, hasta) {
+  const enRango = (f) => f >= desde && f <= hasta;
+  const dias = filas("dias")
+    .map((r) => ({ fecha: texto(r[0]), fondo: r[1], abrio: r[2], horaApertura: texto(r[3]), esperado: r[4], contado: r[5], diferencia: r[6], cerro: r[7], horaCierre: texto(r[8]) }))
+    .filter((d) => enRango(d.fecha));
+  const movimientos = filas("movs")
+    .map((r) => ({ id: texto(r[0]), fecha: texto(r[1]), tipo: r[2], monto: r[3], metodo: r[4], categoria: r[5], concepto: r[6], por: r[7], hora: texto(r[8]), ts: r[9] instanceof Date ? r[9].getTime() : 0 }))
+    .filter((m) => m.id && enRango(m.fecha));
+  return { dias, movimientos, fijos: leerFijos() };
+}
+
+function leerFijos() {
+  return filas("fijos")
+    .filter((r) => r[0] !== "" && r[1] !== "")
+    .map((r) => ({ nombre: String(r[0]), monto: Number(r[1]) }));
+}
+
+/* ---------- utilidades de la hoja ---------- */
+function hoja(k) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let h = ss.getSheetByName(HOJAS[k]);
+  if (!h) {
+    h = ss.insertSheet(HOJAS[k]);
+    const enc = ENCABEZADOS[k];
+    h.getRange(1, 1, 1, enc.length).setValues([enc]).setFontWeight("bold").setBackground("#A3123A").setFontColor("#F6F0F2");
+    h.setFrozenRows(1);
+    if (k === "dias") {
+      h.getRange("A:A").setNumberFormat("@");
+      h.getRange("D:D").setNumberFormat("@");
+      h.getRange("I:I").setNumberFormat("@");
+      h.getRange("B:B").setNumberFormat(MONEDA);
+      h.getRange("E:G").setNumberFormat(MONEDA);
+    }
+    if (k === "movs") {
+      h.getRange("A:B").setNumberFormat("@");
+      h.getRange("I:I").setNumberFormat("@");
+      h.getRange("D:D").setNumberFormat(MONEDA);
+      h.getRange("J:J").setNumberFormat("yyyy-mm-dd hh:mm");
+    }
+    if (k === "fijos") {
+      h.getRange("B:B").setNumberFormat(MONEDA);
+      h.getRange(2, 1, FIJOS_INICIALES.length, 2).setValues(FIJOS_INICIALES);
+    }
+    h.autoResizeColumns(1, enc.length);
+  }
+  return h;
+}
+
+function filas(k) {
+  const h = hoja(k);
+  const n = h.getLastRow();
+  return n < 2 ? [] : h.getRange(2, 1, n - 1, ENCABEZADOS[k].length).getValues();
+}
+
+function buscar(h, col, valor) {
+  const n = h.getLastRow();
+  if (n < 2) return null;
+  const vals = h.getRange(2, col, n - 1, 1).getValues();
+  for (let i = 0; i < vals.length; i++) if (texto(vals[i][0]) === valor) return i + 2;
+  return null;
+}
+
+function nuevaFila(h, valores) {
+  h.appendRow(valores);
+  return h.getLastRow();
+}
+
+// Fechas como texto "aaaa-mm-dd" aunque alguien las escriba a mano en la hoja.
+function texto(v) {
+  if (v instanceof Date) {
+    const tz = Session.getScriptTimeZone();
+    return v.getHours() || v.getMinutes() || v.getFullYear() < 1901
+      ? Utilities.formatDate(v, tz, "h:mm a")
+      : Utilities.formatDate(v, tz, "yyyy-MM-dd");
+  }
+  return v == null ? "" : String(v);
+}
+
+function salida(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
