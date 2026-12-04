@@ -10,6 +10,9 @@
  *     Ejecutar como: Yo · Quién tiene acceso: Cualquier persona → Implementar → Autorizar.
  *  4. Copia la URL que termina en /exec y ponla en Vercel como FINANZAS_URL.
  *
+ * Si creaste el proyecto en script.google.com (no desde la hoja), agrega también la propiedad
+ * HOJA_ID = el ID de tu hoja (lo que va entre /d/ y /edit en su enlace).
+ *
  * Crea solas las pestañas "Días", "Movimientos" y "Costos fijos" la primera vez.
  * Puedes leer y filtrar las pestañas; evita cambiar los encabezados o el orden de las columnas.
  */
@@ -113,8 +116,15 @@ function leerFijos() {
 }
 
 /* ---------- utilidades de la hoja ---------- */
+function libro() {
+  const id = PropertiesService.getScriptProperties().getProperty("HOJA_ID");
+  const ss = id ? SpreadsheetApp.openById(id.trim()) : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error("El Apps Script no está dentro de una hoja: agrega la propiedad HOJA_ID con el ID de tu hoja.");
+  return ss;
+}
+
 function hoja(k) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = libro();
   let h = ss.getSheetByName(HOJAS[k]);
   if (!h) {
     h = ss.insertSheet(HOJAS[k]);
