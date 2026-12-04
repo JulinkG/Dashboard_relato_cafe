@@ -1,5 +1,7 @@
 /* Pestañas y vista de Finanzas (mismos tokens del Manual de marca) */
 [hidden]{display:none!important}
+/* los stickers girados pueden asomarse unos px: se recortan en la orilla sin crear scroll lateral */
+body{overflow-x:clip}
 body:not([data-sesion="si"]) .pestanas{display:none}
 body[data-vista="finanzas"] #vista-inventario,
 body[data-vista="inventario"] #vista-finanzas{display:none}
