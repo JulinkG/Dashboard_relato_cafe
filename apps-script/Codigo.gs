@@ -57,28 +57,28 @@ const ACCIONES = {
 
   abrir(b) {
     const h = hoja("dias");
-    const fila = buscar(h, 1, b.fecha) || nuevaFila(h, [b.fecha, "", "", "", "", "", "", "", ""]);
-    h.getRange(fila, 2, 1, 3).setValues([[b.fondo, b.por, b.hora]]);
+    const fila = filaDelDia(h, b.fecha, true);
+    h.getRange(fila, 2, 1, 3).setValues([[b.fondo, b.por, txt(b.hora)]]);
     return leer(b.fecha, b.fecha);
   },
 
   cerrar(b) {
     const h = hoja("dias");
-    const fila = buscar(h, 1, b.fecha) || nuevaFila(h, [b.fecha, "", "", "", "", "", "", "", ""]);
-    h.getRange(fila, 5, 1, 5).setValues([[b.esperado, b.contado, b.diferencia, b.por, b.hora]]);
+    const fila = filaDelDia(h, b.fecha, true);
+    h.getRange(fila, 5, 1, 5).setValues([[b.esperado, b.contado, b.diferencia, b.por, txt(b.hora)]]);
     return leer(b.fecha, b.fecha);
   },
 
   reabrir(b) {
     const h = hoja("dias");
-    const fila = buscar(h, 1, b.fecha);
+    const fila = filaDelDia(h, b.fecha, false);
     if (fila) h.getRange(fila, 5, 1, 5).clearContent();
     return leer(b.fecha, b.fecha);
   },
 
   movimiento(b) {
     const h = hoja("movs");
-    nuevaFila(h, [b.id, b.fecha, b.tipo, b.monto, b.metodo, b.categoria || "", b.concepto || "", b.por, b.hora, new Date()]);
+    nuevaFila(h, [txt(b.id), txt(b.fecha), b.tipo, b.monto, b.metodo, b.categoria || "", b.concepto || "", b.por, txt(b.hora), new Date()]);
     return leer(b.fecha, b.fecha);
   },
 
@@ -100,9 +100,13 @@ const ACCIONES = {
 
 function leer(desde, hasta) {
   const enRango = (f) => f >= desde && f <= hasta;
-  const dias = filas("dias")
+  // Si por algo hay dos filas del mismo día, gana la de más abajo.
+  const porFecha = {};
+  filas("dias")
     .map((r) => ({ fecha: texto(r[0]), fondo: r[1], abrio: r[2], horaApertura: texto(r[3]), esperado: r[4], contado: r[5], diferencia: r[6], cerro: r[7], horaCierre: texto(r[8]) }))
-    .filter((d) => enRango(d.fecha));
+    .filter((d) => enRango(d.fecha))
+    .forEach((d) => (porFecha[d.fecha] = d));
+  const dias = Object.keys(porFecha).map((f) => porFecha[f]);
   const movimientos = filas("movs")
     .map((r) => ({ id: texto(r[0]), fecha: texto(r[1]), tipo: r[2], monto: r[3], metodo: r[4], categoria: r[5], concepto: r[6], por: r[7], hora: texto(r[8]), ts: r[9] instanceof Date ? r[9].getTime() : 0 }))
     .filter((m) => m.id && enRango(m.fecha));
@@ -167,20 +171,36 @@ function buscar(h, col, valor) {
   return null;
 }
 
+// Fila del día en "Días". Si hay repetidas, deja solo la de más abajo. Con `crear`, la agrega si no existe.
+function filaDelDia(h, fecha, crear) {
+  const n = h.getLastRow();
+  const vals = n < 2 ? [] : h.getRange(2, 1, n - 1, 1).getValues();
+  const filasDia = [];
+  for (let i = 0; i < vals.length; i++) if (texto(vals[i][0]) === fecha) filasDia.push(i + 2);
+  if (!filasDia.length) return crear ? nuevaFila(h, [txt(fecha), "", "", "", "", "", "", "", ""]) : null;
+  for (let i = filasDia.length - 2; i >= 0; i--) h.deleteRow(filasDia[i]);
+  return filasDia[filasDia.length - 1] - (filasDia.length - 1);
+}
+
 function nuevaFila(h, valores) {
   h.appendRow(valores);
   return h.getLastRow();
 }
 
-// Fechas como texto "aaaa-mm-dd" aunque alguien las escriba a mano en la hoja.
+// Guarda como texto (el apóstrofo evita que Sheets convierta "2026-12-03" o "9:44 p.m." en fecha u hora).
+function txt(v) {
+  return v == null || v === "" ? "" : "'" + String(v);
+}
+
+// Lee fechas y horas como texto aunque Sheets las haya convertido, usando la zona horaria de la hoja.
+let zonaHoja = null;
 function texto(v) {
   if (v instanceof Date) {
-    const tz = Session.getScriptTimeZone();
-    return v.getHours() || v.getMinutes() || v.getFullYear() < 1901
-      ? Utilities.formatDate(v, tz, "h:mm a")
-      : Utilities.formatDate(v, tz, "yyyy-MM-dd");
+    zonaHoja = zonaHoja || libro().getSpreadsheetTimeZone();
+    // Sheets guarda las horas sueltas como fechas de 1899.
+    return v.getFullYear() < 1901 ? Utilities.formatDate(v, zonaHoja, "h:mm a") : Utilities.formatDate(v, zonaHoja, "yyyy-MM-dd");
   }
-  return v == null ? "" : String(v);
+  return v == null ? "" : String(v).replace(/^'/, "");
 }
 
 function salida(o) {
