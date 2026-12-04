@@ -1,6 +1,25 @@
 # Dashboard Relato café
 
-Catálogo de insumos y ticket de compra de Relato café, conectado directo al Excel de costeo.
+Control del negocio de Relato café con dos pestañas: **Finanzas** e **Inventario**.
+
+## Finanzas
+
+- **Apertura del día:** fondo de caja con el que se abre.
+- **Ingresos y gastos:** monto total de ventas (por método: efectivo, tarjeta, transferencia) y gastos
+  con tipo: *Compra de insumos*, *Operación*, *Pago de costo fijo* u *Otro*. Se guardan en Upstash Redis.
+- **Ganancia del día** = ingresos − todos los gastos.
+- **Ganancia neta** = ingresos − costo de insumos − gastos de operación y otros − costos fijos del día.
+  - *Costo de insumos* = ingresos × **food cost del menú**: costo de cada receta (hoja Recetas × precios de
+    Insumos + merma de Parámetros) entre su precio de venta (hoja Productos), ponderado por las unidades
+    vendidas. Si no hay ventas registradas usa el promedio simple; si no hay recetas, el food cost objetivo.
+  - Las compras de insumos y los pagos de costos fijos no se restan otra vez (ya están en el food cost y
+    en los fijos).
+  - *Costos fijos* (por defecto luz $400, agua $300, reparaciones $1,000 al mes; editables en la app) se
+    reparten entre los días que abre (lunes a sábado).
+- **Cierre de caja:** efectivo esperado (fondo + ventas en efectivo − gastos en efectivo) contra el contado.
+- **Resumen del mes:** totales por día y del mes; los fijos del mes en curso se cuentan a la fecha.
+
+## Inventario
 
 - **Catálogo:** se lee de la hoja **Insumos** del Excel en Google Drive (nombre, unidad, presentación,
   contenido, precio y proveedor). Para agregar o quitar insumos, o cambiar precios, se edita el Excel.
@@ -15,8 +34,15 @@ Catálogo de insumos y ticket de compra de Relato café, conectado directo al Ex
 ## Estructura
 
 ```
-index.html          Página (HTML, CSS y JS sin build)
-api/_excel.js       Descarga el Excel y lee la hoja Insumos (SheetJS)
+index.html          Página con las dos pestañas (sin build)
+assets/marca.css    Paleta, tipografía y componentes de la marca
+assets/imagenes.css Stickers oficiales en data URI
+assets/finanzas.css Pestañas y vista de Finanzas
+assets/app.js       Sesión, pestañas e Inventario
+assets/finanzas.js  Finanzas: día, cierre, neta, mes y costos fijos
+api/_excel.js       Descarga el Excel: Insumos, y food cost con Productos, Recetas y Parámetros
+api/_redis.js       Cliente REST de Upstash Redis
+api/finanzas.js     GET/POST /api/finanzas → día, mes y acciones (abrir, movimiento, cerrar…)
 api/_sesion.js      Usuarios, cookie firmada y verificación de sesión
 api/sesion.js       GET/POST/DELETE /api/sesion → ver, entrar y salir
 api/insumos.js      GET  /api/insumos → catálogo en JSON
@@ -38,11 +64,16 @@ scripts/probar-excel.js  Prueba local de la lectura del Excel
    | `DASHBOARD_USUARIOS` | `usuario:contraseña` separados por coma (tú y tu socia) |
    | `SESSION_SECRET` | Texto aleatorio de 32+ caracteres (ver `.env.example`) |
    | `EXCEL_FILE_ID`  | ID del Excel en Drive                              |
+   | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Las pone Vercel al conectar Upstash Redis (paso 4) |
    | `RESEND_API_KEY` | API key de Resend                                  |
    | `TICKET_TO`      | Correo que recibe el ticket                        |
    | `RESEND_FROM`    | Opcional. Por defecto `Relato café <onboarding@resend.dev>` |
 
-4. **Desplegar.** En vercel.com → Add New → Project → importa `JulinkG/Dashboard_relato_cafe`.
+4. **Base de datos para Finanzas.** En Vercel → tu proyecto → Storage → Create Database → *Upstash for
+   Redis* (plan gratis) → Connect Project. Vercel agrega solas las variables `KV_REST_API_URL` y
+   `KV_REST_API_TOKEN` (también se aceptan `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
+   Después haz Redeploy.
+5. **Desplegar.** En vercel.com → Add New → Project → importa `JulinkG/Dashboard_relato_cafe`.
    Framework: *Other*, sin comando de build. Vercel detecta `index.html` y la carpeta `api/`.
 
 ## Probar en tu computadora

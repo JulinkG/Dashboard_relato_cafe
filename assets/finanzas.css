@@ -1,0 +1,67 @@
+/* Pestañas y vista de Finanzas (mismos tokens del Manual de marca) */
+[hidden]{display:none!important}
+body:not([data-sesion="si"]) .pestanas{display:none}
+body[data-vista="finanzas"] #vista-inventario,
+body[data-vista="inventario"] #vista-finanzas{display:none}
+
+.pestanas{display:flex;gap:8px;padding-block:16px 0;flex-wrap:wrap}
+.pestana{font-family:var(--body);font-weight:700;font-size:.95rem;letter-spacing:.04em;text-decoration:none;color:var(--grana);border:1.5px solid var(--grana);border-radius:999px;padding:10px 22px;min-height:44px;display:inline-flex;align-items:center}
+.pestana[aria-current="page"]{background:var(--grana);color:var(--sobre-grana)}
+.pestana:hover:not([aria-current="page"]){background:var(--grana-suave)}
+.pestana:focus-visible{outline:2px solid var(--grana);outline-offset:2px}
+
+.dia-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dia-tit{display:grid;min-width:0}
+.dia-tit .k{margin:0;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--grana-txt);font-weight:700}
+.dia-tit h2{margin:0;font-family:var(--display);font-weight:600;font-size:1.7rem;line-height:1.15;text-wrap:balance}
+button.b.redondo{width:44px;padding:0;font-size:1.4rem;line-height:1;display:inline-grid;place-items:center}
+#f-estado{margin-left:auto}
+
+.tile.destacado{background:var(--grana);color:var(--sobre-grana)}
+.tile.destacado .k,.tile.destacado .s{color:var(--sobre-grana)}
+.tile.destacado .s{opacity:.85}
+.v.neg,.money.neg,.l2.neg{color:var(--grana-txt)}
+.tile.destacado .v.neg{color:var(--sobre-grana)}
+
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.form .k{margin:0;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--grana-txt);font-weight:700}
+.form h3{margin-top:-6px}
+.grid select{width:100%;font-size:.95rem;text-transform:none;letter-spacing:0;font-weight:400}
+
+.mov{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linea)}
+.mov:last-child{border-bottom:0}
+.mv-t{min-width:0}
+.mov .nm{font-size:1rem}
+.money.menos{color:var(--tinta)}
+
+.desglose .l span:first-child{min-width:0}
+#f-neta{display:grid;gap:10px}
+#f-cierre{display:grid;gap:8px}
+#f-cierre .k{margin:0;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--grana-txt);font-weight:700}
+#f-cierre:empty{display:none}
+#f-cerrar input{flex:1 1 140px;min-width:0}
+
+.fijos{border-top:1px solid var(--linea);padding-top:12px}
+.fijos summary{cursor:pointer;font-weight:700;display:flex;justify-content:space-between;gap:8px;min-height:40px;align-items:center;list-style:none}
+.fijos summary::-webkit-details-marker{display:none}
+.fijos summary::after{content:"+";color:var(--grana);font-size:1.2rem;margin-left:8px}
+.fijos[open] summary::after{content:"−"}
+.fijos form{display:grid;gap:8px;margin-top:8px}
+.fijo{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:6px;align-items:center}
+.fijo input{min-width:0;width:100%}
+
+.mes{display:grid;gap:12px;border-top:1px solid var(--linea);padding-top:20px}
+.mes-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabla-wrap{overflow-x:auto;background:var(--card);border-radius:14px;box-shadow:var(--sombra)}
+.tabla{width:100%;border-collapse:collapse;font-size:.9rem;min-width:460px}
+.tabla th,.tabla td{padding:10px 14px;border-bottom:1px solid var(--linea);text-align:right;white-space:nowrap}
+.tabla th:first-child{text-align:left}
+.tabla thead th{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cacao)}
+.tabla tbody th{font-weight:700}
+.tabla tbody th .lnk{padding:0;min-height:0;color:var(--tinta);text-decoration:underline;text-decoration-color:var(--linea);text-underline-offset:3px}
+.tabla tfoot th,.tabla tfoot td{font-weight:700;border-bottom:0;background:var(--grana-suave)}
+.tabla td.vacio{text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:900px){#vista-finanzas .ticket{order:0}.mes-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.dos{grid-template-columns:1fr}.mov{grid-template-columns:auto minmax(0,1fr) auto}.mov>button,.mov>span:last-child:empty{grid-column:2 / -1;justify-self:start}.dia-tit h2{font-size:1.4rem}#f-estado{margin-left:0}}
