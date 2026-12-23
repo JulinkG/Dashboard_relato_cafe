@@ -25,7 +25,12 @@ Control del negocio de Relato café con dos pestañas: **Finanzas** e **Inventar
 - **Catálogo:** se lee de la hoja **Insumos** del Excel en Google Drive (nombre, unidad, presentación,
   contenido, precio y proveedor). Para agregar o quitar insumos, o cambiar precios, se edita el Excel.
   El dashboard lo vuelve a leer al abrirse, cada 5 minutos y con "Actualizar desde Excel".
-- **En existencia y Comprar:** se capturan en el dashboard y se guardan en el navegador de cada dispositivo.
+- **En existencia:** control de inventario compartido, guardado en la hoja de Google (pestaña
+  *Existencias*). **+** y **−** suman o restan (varios toques seguidos se guardan como un solo movimiento),
+  escribir un número lo toma como conteo real, y "Ya lo compré" en el ticket suma lo comprado. Cada cambio
+  queda en la pestaña *Entradas y salidas* con fecha, hora, cambio, existencia, motivo y quién lo anotó.
+  La existencia también se puede corregir a mano en la hoja.
+- **Comprar:** borrador del ticket, guardado en el navegador de cada dispositivo.
 - **Ticket:** agrupa por proveedor, separa efectivo (con 10 % de colchón) de Mercado Libre y se envía por
   correo con [Resend](https://resend.com). Los precios del correo se toman del Excel al momento de enviar.
 - **Login:** usuario y contraseña definidos en Vercel (`DASHBOARD_USUARIOS`). La sesión dura 30 días en
@@ -44,7 +49,8 @@ assets/finanzas.js  Finanzas: día, cierre, neta, mes y costos fijos
 api/_excel.js       Descarga el Excel: Insumos, y food cost con Productos, Recetas y Parámetros
 api/_hoja.js        Llama al Apps Script de la hoja de Finanzas
 api/finanzas.js     GET/POST /api/finanzas → día, mes y acciones (abrir, movimiento, cerrar…)
-apps-script/Codigo.gs  Se pega en la hoja de Google: guarda y lee las finanzas
+api/existencias.js  GET/POST /api/existencias → existencias y movimientos de inventario
+apps-script/Codigo.gs  Se pega en la hoja de Google: guarda y lee finanzas y existencias
 api/_sesion.js      Usuarios, cookie firmada y verificación de sesión
 api/sesion.js       GET/POST/DELETE /api/sesion → ver, entrar y salir
 api/insumos.js      GET  /api/insumos → catálogo en JSON

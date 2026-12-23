@@ -134,7 +134,7 @@
 
 <div class="wrap in vista" id="vista-inventario" data-vista="inventario">
   <div class="tiles" aria-live="polite">
-    <div class="tile"><span class="k">Insumos</span><span class="v" id="t-ins">—</span><span class="s">en el Excel</span></div>
+    <div class="tile"><span class="k">Insumos</span><span class="v" id="t-ins">—</span><span class="s" id="t-ins-s">en el Excel</span></div>
     <div class="tile"><span class="k">En el ticket</span><span class="v" id="t-com">—</span><span class="s" id="t-com-s">insumos por comprar</span></div>
     <div class="tile"><span class="k">Total del ticket</span><span class="v" id="t-tot">—</span><span class="s" id="t-tot-s">efectivo y en línea</span></div>
     <div class="tile"><span class="k">Lleva en efectivo</span><span class="v" id="t-cash">—</span><span class="s">con 10% de colchón</span></div>
@@ -148,7 +148,8 @@
         <select id="fprov" aria-label="Filtrar por proveedor"><option value="">Todos los proveedores</option></select>
       </div>
       <div class="chips" id="chips" role="group" aria-label="Filtrar"></div>
-      <p class="hint">Existencia y Comprar se cuentan en presentaciones de compra (cajas, bolsas, paquetes) y se guardan en este dispositivo. Para agregar o quitar insumos, o cambiar precios, edita la hoja Insumos del Excel.</p>
+      <p class="hint">Se cuenta en presentaciones de compra (cajas, bolsas, paquetes). <b>En existencia</b> se guarda en tu hoja de Google y se ve igual en todos los dispositivos: + y − suman o restan, y si escribes un número queda como conteo real. <b>Comprar</b> es el borrador del ticket de este dispositivo. Para agregar o quitar insumos, o cambiar precios, edita la hoja Insumos del Excel.</p>
+      <p class="estado err" id="ex-err" aria-live="polite"></p>
       <ul class="lista" id="lista"><li class="vacio">Leyendo el Excel de costeo…</li></ul>
     </section>
 

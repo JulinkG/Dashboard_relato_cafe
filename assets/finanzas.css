@@ -63,6 +63,9 @@ button.b.redondo{width:44px;padding:0;font-size:1.4rem;line-height:1;display:inl
 .tabla tbody th .lnk{padding:0;min-height:0;color:var(--tinta);text-decoration:underline;text-decoration-color:var(--linea);text-underline-offset:3px}
 .tabla tfoot th,.tabla tfoot td{font-weight:700;border-bottom:0;background:var(--grana-suave)}
 .tabla td.vacio{text-align:center}
+.det.ultima{font-size:.76rem;margin-top:2px}
+#ex-err:empty{display:none}
+.step button:disabled,.step input:disabled{opacity:.45;cursor:not-allowed}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (max-width:900px){#vista-finanzas .ticket{order:0}.mes-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}

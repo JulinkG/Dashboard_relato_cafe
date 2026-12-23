@@ -13,15 +13,19 @@
  * Si creaste el proyecto en script.google.com (no desde la hoja), agrega también la propiedad
  * HOJA_ID = el ID de tu hoja (lo que va entre /d/ y /edit en su enlace).
  *
- * Crea solas las pestañas "Días", "Movimientos" y "Costos fijos" la primera vez.
+ * Crea solas las pestañas "Días", "Movimientos", "Costos fijos", "Existencias" y
+ * "Entradas y salidas" la primera vez que se usan.
  * Puedes leer y filtrar las pestañas; evita cambiar los encabezados o el orden de las columnas.
+ * La existencia de un insumo se puede corregir a mano en la columna "Existencia".
  */
 
-const HOJAS = { dias: "Días", movs: "Movimientos", fijos: "Costos fijos" };
+const HOJAS = { dias: "Días", movs: "Movimientos", fijos: "Costos fijos", exist: "Existencias", invmov: "Entradas y salidas" };
 const ENCABEZADOS = {
   dias: ["Fecha", "Fondo de apertura", "Abrió", "Hora de apertura", "Efectivo esperado", "Efectivo contado", "Diferencia", "Cerró", "Hora de cierre"],
   movs: ["ID", "Fecha", "Tipo", "Monto", "Método", "Categoría", "Concepto", "Anotó", "Hora", "Registrado"],
   fijos: ["Concepto", "Monto mensual"],
+  exist: ["ID", "Insumo", "Existencia", "Presentación", "Actualizó", "Actualizado"],
+  invmov: ["Fecha", "Hora", "ID", "Insumo", "Cambio", "Existencia", "Motivo", "Anotó"],
 };
 const FIJOS_INICIALES = [["Luz", 400], ["Agua", 300], ["Reparaciones varias", 1000]];
 const MONEDA = '"$"#,##0.00';
@@ -89,6 +93,26 @@ const ACCIONES = {
     return leer(b.fecha, b.fecha);
   },
 
+  existencias: () => ({ existencias: leerExistencias() }),
+
+  // items: [{ id, nombre, presentacion, cambio | valor, motivo }]. `cambio` suma o resta; `valor` fija el conteo.
+  inventario(b) {
+    const h = hoja("exist");
+    const log = hoja("invmov");
+    const sello = b.fecha + " " + b.hora;
+    (b.items || []).forEach((it) => {
+      let fila = buscar(h, 1, it.id);
+      if (!fila) fila = nuevaFila(h, [txt(it.id), it.nombre, 0, it.presentacion || "", "", ""]);
+      const actual = Number(h.getRange(fila, 3).getValue()) || 0;
+      const nuevo = Math.max(0, Math.round((it.valor != null ? Number(it.valor) : actual + Number(it.cambio || 0)) * 100) / 100);
+      const presentacion = it.presentacion || h.getRange(fila, 4).getValue() || "";
+      h.getRange(fila, 2, 1, 5).setValues([[it.nombre, nuevo, presentacion, b.por, txt(sello)]]);
+      const cambio = Math.round((nuevo - actual) * 100) / 100;
+      if (cambio !== 0 || it.valor != null) log.appendRow([txt(b.fecha), txt(b.hora), txt(it.id), it.nombre, cambio, nuevo, it.motivo || "", b.por]);
+    });
+    return { existencias: leerExistencias() };
+  },
+
   fijos(b) {
     const h = hoja("fijos");
     if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 2).clearContent();
@@ -111,6 +135,12 @@ function leer(desde, hasta) {
     .map((r) => ({ id: texto(r[0]), fecha: texto(r[1]), tipo: r[2], monto: r[3], metodo: r[4], categoria: r[5], concepto: r[6], por: r[7], hora: texto(r[8]), ts: r[9] instanceof Date ? r[9].getTime() : 0 }))
     .filter((m) => m.id && enRango(m.fecha));
   return { dias, movimientos, fijos: leerFijos() };
+}
+
+function leerExistencias() {
+  return filas("exist")
+    .filter((r) => texto(r[0]))
+    .map((r) => ({ id: texto(r[0]), valor: Number(r[2]) || 0, por: String(r[4] || ""), cuando: texto(r[5]) }));
 }
 
 function leerFijos() {
@@ -147,6 +177,13 @@ function hoja(k) {
       h.getRange("I:I").setNumberFormat("@");
       h.getRange("D:D").setNumberFormat(MONEDA);
       h.getRange("J:J").setNumberFormat("yyyy-mm-dd hh:mm");
+    }
+    if (k === "exist") {
+      h.getRange("A:A").setNumberFormat("@");
+      h.getRange("F:F").setNumberFormat("@");
+    }
+    if (k === "invmov") {
+      h.getRange("A:C").setNumberFormat("@");
     }
     if (k === "fijos") {
       h.getRange("B:B").setNumberFormat(MONEDA);
