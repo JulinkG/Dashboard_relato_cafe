@@ -22,13 +22,12 @@ Control del negocio de Relato café con tres pestañas: **Finanzas**, **Inventar
 
 ## Inventario
 
-- **Panel:** valor total, insumos contados y en cero, lo que se está acabando (1 presentación o menos, con
-  botón para pasarlo al ticket), los 8 insumos que más valen y el valor por proveedor. Incluye lo capturado
-  que falta por guardar, y lo avisa.
-- **Contar:** se captura la cantidad de cada insumo (en presentaciones de compra) y se guarda con
+- **Panel:** unidades en existencia, insumos contados y en cero, lo que se está acabando (1 unidad o menos,
+  con botón para pasarlo al ticket) y lo que hay de cada insumo. Solo cantidades: los costos van en Compras.
+  Incluye lo capturado que falta por guardar, y lo avisa.
+- **Contar:** se captura cuántas unidades hay de cada insumo (una unidad = una presentación de compra) y se guarda con
   **Guardar inventario** en la hoja de Google (pestaña *Existencias*), compartida entre dispositivos.
   Lo capturado sin guardar se conserva en el navegador y solo se borra cuando la hoja confirma el guardado.
-- **Valor del inventario** = existencia × precio de compra del Excel (los insumos sin precio no suman).
 - Cada cambio queda en la pestaña *Entradas y salidas* con fecha, hora, cambio, existencia, motivo y quién
   lo anotó. La existencia también se puede corregir a mano en la hoja.
 - Requiere que el Apps Script publicado sea la versión actual de `apps-script/Codigo.gs` (paso 4).

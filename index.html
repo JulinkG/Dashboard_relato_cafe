@@ -135,7 +135,7 @@
 
 <div class="wrap in vista" id="vista-inventario" data-vista="inventario">
   <div class="tiles" aria-live="polite">
-    <div class="tile destacado"><span class="k">Valor del inventario</span><span class="v" id="i-valor">—</span><span class="s" id="i-valor-s">a precio de compra</span></div>
+    <div class="tile destacado"><span class="k">Unidades</span><span class="v" id="i-uni">—</span><span class="s" id="i-uni-s">en existencia</span></div>
     <div class="tile"><span class="k">Contados</span><span class="v" id="i-cont">—</span><span class="s" id="i-cont-s">de tus insumos</span></div>
     <div class="tile"><span class="k">En cero</span><span class="v" id="i-cero">—</span><span class="s">insumos agotados</span></div>
     <div class="tile"><span class="k">Último guardado</span><span class="v chico" id="i-ult">—</span><span class="s" id="i-ult-s">en tu hoja de Google</span></div>
@@ -143,15 +143,14 @@
   <div class="modos" role="group" aria-label="Ver o contar"><button class="modo" type="button" data-m="panel" aria-pressed="true">Panel</button><button class="modo" type="button" data-m="contar" aria-pressed="false">Contar</button></div>
   <p class="estado err" id="i-err" role="alert"></p>
   <div id="i-panel" class="panel">
-    <section class="form" aria-labelledby="h-poco"><p class="k">Atención</p><h3 id="h-poco">Se está acabando</h3><p class="fine">Insumos con 1 presentación o menos.</p><div id="p-poco"></div></section>
-    <section class="form" aria-labelledby="h-top"><p class="k">Existencia × precio</p><h3 id="h-top">Lo que más vale</h3><div id="p-top"></div></section>
-    <section class="form" aria-labelledby="h-prov"><p class="k">Existencia × precio</p><h3 id="h-prov">Valor por proveedor</h3><div id="p-prov"></div></section>
+    <section class="form" aria-labelledby="h-poco"><p class="k">Atención</p><h3 id="h-poco">Se está acabando</h3><p class="fine">Insumos con 1 unidad o menos.</p><div id="p-poco"></div></section>
+    <section class="form" aria-labelledby="h-top"><p class="k">En unidades</p><h3 id="h-top">Lo que tengo</h3><div id="p-top"></div></section>
   </div>
   <section class="cat" id="i-contar" aria-labelledby="h-inv" hidden>
     <div class="sh"><h2 id="h-inv">Cuánto tengo</h2></div>
     <div class="tools"><input id="i-q" type="search" placeholder="Buscar insumo" aria-label="Buscar insumo" autocomplete="off"></div>
     <div class="chips" id="i-chips" role="group" aria-label="Filtrar"></div>
-    <p class="hint">Escribe cuántas presentaciones de compra tienes (cajas, bolsas, paquetes; se vale 0.5) y toca <b>Guardar inventario</b>. Mientras no guardes, tu conteo se queda en este dispositivo aunque cierres la página.</p>
+    <p class="hint">Escribe cuántas unidades tienes de cada insumo (cajas, bolsas, paquetes o piezas, como lo compras) y toca <b>Guardar inventario</b>. Mientras no guardes, tu conteo se queda en este dispositivo aunque cierres la página.</p>
     <ul class="lista" id="i-lista"><li class="vacio">Leyendo el Excel de costeo…</li></ul>
   </section>
   <div class="barra-guardar" id="i-barra" hidden><span id="i-pend"></span><button class="b" id="i-guardar" type="button">Guardar inventario</button></div>

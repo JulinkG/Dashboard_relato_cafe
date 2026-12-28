@@ -71,7 +71,7 @@ button.b.redondo{width:44px;padding:0;font-size:1.4rem;line-height:1;display:inl
 .modo[aria-pressed="true"]{background:var(--grana);color:var(--sobre-grana)}
 .modo:focus-visible{outline-offset:-4px}
 .modo[aria-pressed="true"]:focus-visible{outline-color:var(--sobre-grana)}
-.panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .panel .fine{margin-top:-8px}
 .panel ul{list-style:none;margin:0;padding:0}
 .barras{display:grid;gap:12px}
@@ -85,11 +85,9 @@ button.b.redondo{width:44px;padding:0;font-size:1.4rem;line-height:1;display:inl
 .poco small{display:block;color:var(--cacao)}
 #i-err:empty{display:none}
 .tile .v.chico{font-size:1.25rem;line-height:1.63}
-.inv-tot{min-width:92px;text-align:right}
 .barra-guardar{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--tinta);color:var(--papel);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:var(--sombra);font-weight:700;font-size:.9rem}
 body[data-vista="inventario"] #aviso{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 @media (max-width:900px){.panel{grid-template-columns:1fr}#vista-finanzas .ticket{order:0}.mes-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){#i-lista .ctl{justify-content:space-between}}
 @media (max-width:640px){.pestanas{gap:6px}.pestana{padding:10px 15px}.dos{grid-template-columns:1fr}.mov{grid-template-columns:auto minmax(0,1fr) auto}.mov>button,.mov>span:last-child:empty{grid-column:2 / -1;justify-self:start}.dia-tit h2{font-size:1.4rem}#f-estado{margin-left:0}}

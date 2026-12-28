@@ -1,7 +1,7 @@
 /* Inventario: conteo de cuánto hay de cada insumo.
    Lo escrito se guarda en cada tecla como borrador en este dispositivo y solo se borra
    cuando la hoja de Google confirma ese mismo número.
-   Usa los ayudantes globales de app.js: $, esc, fmt, nf, ni, red, leerNum, aviso, S, EX, exVal, itemDe, enviarExist. */
+   Usa los ayudantes globales de app.js: $, esc, nf, ni, red, leerNum, aviso, S, EX, exVal, itemDe, enviarExist. */
 window.Inventario=(()=>{
 const LSB="relato-conteo-v1",LOTE=40;
 let conteo={};try{conteo=JSON.parse(localStorage.getItem(LSB))||{}}catch(e){conteo={}}
@@ -17,14 +17,13 @@ const actual=id=>conteo[id]??exVal(id);
 const pendientes=()=>S.insumos.filter(d=>pendiente(d.id));
 function anotar(id,v){if(v==null||v===exVal(id))delete conteo[id];else conteo[id]=v;persistir()}
 
-const valor=d=>red((actual(d.id)||0)*(d.precio||0));
-const FILTROS={todos:["Todos",()=>true],porguardar:["Por guardar",d=>pendiente(d.id)],cero:["En cero",d=>actual(d.id)===0],poco:["1 o menos",d=>actual(d.id)!=null&&actual(d.id)<=1],sincontar:["Sin contar",d=>actual(d.id)==null]};
+const FILTROS={todos:["Todos",()=>true],porguardar:["Por guardar",d=>pendiente(d.id)],cero:["En cero",d=>actual(d.id)===0],poco:["1 o menos",d=>actual(d.id)!=null&&actual(d.id)<=1],tengo:["Tengo",d=>actual(d.id)>0],sincontar:["Sin contar",d=>actual(d.id)==null]};
 
 function resumen(){
   // lo confirmado por la hoja más lo capturado aquí; lo que falta por guardar se avisa en el mosaico
-  const cont=S.insumos.filter(d=>actual(d.id)!=null),sinPrecio=cont.filter(d=>d.precio==null&&actual(d.id)>0).length,porG=pendientes().length;
-  $("#i-valor").textContent=cont.length?fmt.format(cont.reduce((t,d)=>t+valor(d),0)):"—";
-  $("#i-valor-s").textContent=[porG?`incluye ${porG} sin guardar`:"",sinPrecio?`${sinPrecio} sin precio no suman`:""].filter(Boolean).join(" · ")||"a precio de compra";
+  const cont=S.insumos.filter(d=>actual(d.id)!=null),porG=pendientes().length;
+  $("#i-uni").textContent=cont.length?nf(cont.reduce((t,d)=>t+actual(d.id),0)):"—";
+  $("#i-uni-s").textContent=porG?`incluye ${porG} ${porG===1?"insumo":"insumos"} sin guardar`:"en existencia";
   $("#i-cont").textContent=EX.cargadas||cont.length?cont.length:"—";
   $("#i-cont-s").textContent=`de ${S.insumos.length} insumos`;
   $("#i-cero").textContent=EX.cargadas||cont.length?cont.filter(d=>actual(d.id)===0).length:"—";
@@ -45,24 +44,12 @@ function panel(){
   const cont=S.insumos.filter(d=>actual(d.id)!=null);
   if(!cont.length){
     const t=S.insumos.length?(EX.cargadas||EX.error?"Aún no hay insumos contados.":"Leyendo tu inventario…"):S.cargado?"El Excel no trajo insumos.":"Leyendo el Excel de costeo…";
-    for(const x of ["#p-poco","#p-top","#p-prov"])$(x).innerHTML=`<p class="mano">${t}</p>`;
+    for(const x of ["#p-poco","#p-top"])$(x).innerHTML=`<p class="mano">${t}</p>`;
     return;
   }
-  const barras=(xs,vacio)=>{
-    if(!xs.length)return `<p class="mano">${vacio}</p>`;
-    const max=Math.max(...xs.map(x=>x.v));
-    return `<ul class="barras">${xs.map(x=>`<li><div class="bt"><span>${esc(x.n)} <small>${x.s}</small></span><span class="money">${fmt.format(x.v)}</span></div><i style="width:${(x.v/max*100).toFixed(2)}%" aria-hidden="true"></i></li>`).join("")}</ul>`;
-  };
-  const conValor=cont.filter(d=>valor(d)>0).sort((a,b)=>valor(b)-valor(a));
-  const top=conValor.slice(0,8).map(d=>({n:d.nombre,s:`${nf(actual(d.id))} × ${fmt.format(d.precio)}`,v:valor(d)}));
-  const por={};
-  for(const d of conValor){const p=por[d.proveedor]||(por[d.proveedor]={n:provNombre(d.proveedor),c:0,v:0});p.c++;p.v=red(p.v+valor(d))}
-  const provs=Object.values(por).sort((a,b)=>b.v-a.v).map(p=>({...p,s:`${p.c} ${p.c===1?"insumo":"insumos"}`}));
-  const otros=provs.length>8?provs.splice(7):[];
-  if(otros.length)provs.push({n:`Otros ${otros.length} proveedores`,s:`${otros.reduce((t,p)=>t+p.c,0)} insumos`,v:red(otros.reduce((t,p)=>t+p.v,0))});
-  const sin="Nada con existencia y precio todavía.";
-  $("#p-top").innerHTML=barras(top,sin);
-  $("#p-prov").innerHTML=barras(provs,sin);
+  const tengo=cont.filter(d=>actual(d.id)>0).sort((a,b)=>actual(b.id)-actual(a.id)||a.nombre.localeCompare(b.nombre,"es"));
+  $("#p-top").innerHTML=tengo.length?`<ul class="barras">${tengo.slice(0,10).map(d=>`<li><div class="bt"><span>${esc(d.nombre)}${d.presentacion?` <small>${esc(d.presentacion)}</small>`:""}</span><b>${nf(actual(d.id))}</b></div><i style="width:${(actual(d.id)/actual(tengo[0].id)*100).toFixed(2)}%" aria-hidden="true"></i></li>`).join("")}</ul>${tengo.length>10?`<button class="lnk" type="button" data-todo>Ver los ${tengo.length}</button>`:""}`
+    :'<p class="mano">Todo lo contado está en cero.</p>';
   const poco=S.insumos.filter(FILTROS.poco[1]).sort((a,b)=>actual(a.id)-actual(b.id)||a.nombre.localeCompare(b.nombre,"es"));
   $("#p-poco").innerHTML=poco.length?`<ul class="poco">${poco.slice(0,8).map(d=>{const v=actual(d.id);
     return `<li><span>${esc(d.nombre)}<small>${v===0?"Agotado":`Queda ${nf(v)}`}${d.presentacion?" · "+esc(d.presentacion):""}</small></span>${val(d.id,"comprar")>0?'<span class="pill rojo">En el ticket</span>':`<button class="btk" type="button" data-t="${d.id}" aria-label="Agregar ${esc(d.nombre)} al ticket">Al ticket</button>`}</li>`}).join("")}</ul>${poco.length>8?`<button class="lnk" type="button" data-poco>Ver los ${poco.length}</button>`:""}`
@@ -80,7 +67,6 @@ function pintarFila(d){
   if(inp!==document.activeElement)inp.value=ni(v);
   li.querySelector(".pill").hidden=!pendiente(d.id);
   li.querySelector(".inv-est").textContent=pendiente(d.id)?`Guardado: ${s==null?"sin contar":nf(s)}`:s==null?"Sin contar":e.cuando?`Guardado ${cuandoCorto(e.cuando)}${e.por?" · "+cap(e.por):""}`:"Guardado";
-  li.querySelector(".inv-tot").innerHTML=v==null?"":`${d.precio==null?"sin precio":fmt.format(v*d.precio)}${d.cantidad?`<br>${nf(v*d.cantidad)} ${esc(d.unidad)}`:""}`;
 }
 function lista(forzar){
   const ul=$("#i-lista"),b=clave(q.trim());
@@ -91,7 +77,7 @@ function lista(forzar){
     dibujado=firma;
     ul.innerHTML=items.map(d=>`<li class="ins"><div style="min-width:0"><div class="nm">${esc(d.nombre)}<span class="pill ambar" hidden>Sin guardar</span></div>
       <div class="det">${esc(d.presentacion||"Sin presentación")}${d.cantidad?` (${nf(d.cantidad)} ${esc(d.unidad)})`:""} · <span class="inv-est"></span></div></div>
-      <div class="ctl"><span class="step"><button type="button" data-d="-1" data-id="${d.id}" aria-label="${esc(d.nombre)}: uno menos">−</button><input id="inv-${d.id}" data-id="${d.id}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="—" aria-label="Cuánto tengo de ${esc(d.nombre)}"><button type="button" data-d="1" data-id="${d.id}" aria-label="${esc(d.nombre)}: uno más">+</button></span><span class="det inv-tot"></span></div></li>`).join("")
+      <div class="ctl"><span class="step"><button type="button" data-d="-1" data-id="${d.id}" aria-label="${esc(d.nombre)}: uno menos">−</button><input id="inv-${d.id}" data-id="${d.id}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="—" aria-label="Cuánto tengo de ${esc(d.nombre)}"><button type="button" data-d="1" data-id="${d.id}" aria-label="${esc(d.nombre)}: uno más">+</button></span></div></li>`).join("")
       ||`<li class="vacio">${S.insumos.length?"Ningún insumo coincide.":S.cargado?"El Excel no trajo insumos. Toca “Actualizar desde Excel”.":"Leyendo el Excel de costeo…"}</li>`;
     if(!S.insumos.length)dibujado="";
   }
@@ -138,6 +124,7 @@ $("#p-poco").addEventListener("click",e=>{
   const b=e.target.closest("[data-t]");if(!b)return;
   poner(b.dataset.t,"comprar",1);aviso(`${insumo(b.dataset.t).nombre}: 1 en el ticket de compra.`);
 });
+$("#p-top").addEventListener("click",e=>{if(e.target.closest("[data-todo]")){filtro="tengo";q=$("#i-q").value="";verModo("contar")}});
 $("#i-chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b){filtro=b.dataset.f;pintar(true)}});
 $("#i-q").addEventListener("input",e=>{q=e.target.value;lista(true)});
 $("#i-guardar").addEventListener("click",guardarTodo);
