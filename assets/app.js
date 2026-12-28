@@ -6,6 +6,13 @@ const fmt=new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"});
 const mx=n=>n==null||!isFinite(n)?"sin precio":fmt.format(n);
 const nf=n=>n==null?"":(Math.round(n*100)/100).toLocaleString("es-MX");
 const red=n=>Math.round(n*100)/100;
+const ni=n=>n==null?"":String(red(n)); // para las casillas: sin separador de miles
+// "1,5" y "1.5" → 1.5 · "1,000" → 1000 · vacío → null · otra cosa → NaN
+function leerNum(t){
+  t=String(t).trim();if(!t)return null;
+  t=/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)?t.replace(/,/g,""):t.replace(",",".");
+  return /^(\d+\.?\d*|\.\d+)$/.test(t)&&+t<=100000?red(+t):NaN;
+}
 const provNombre=p=>p==="LOCAL"?"Local / sin proveedor":(p||"Sin proveedor");
 
 /* lo capturado en este dispositivo: {id:{comprar}} (el borrador del ticket) */
@@ -24,73 +31,43 @@ function cuandoCorto(s){
 
 const S={insumos:[],menu:null,excelUrl:null,cargado:false,q:"",prov:"",filtro:"todos",armado:false};
 
-/* ---------- existencias compartidas: pestañas "Existencias" y "Entradas y salidas" de la hoja ---------- */
-const EX={mapa:{},cargadas:false,error:null,pend:{}};
+/* ---------- existencias compartidas: pestañas "Existencias" y "Entradas y salidas" de la hoja ----------
+   EX.mapa es solo lo que la hoja confirmó. Lo capturado sin guardar vive en inventario.js. */
+const EX={mapa:{},cargadas:false,error:null,rev:0};
 const exVal=id=>EX.mapa[id]?EX.mapa[id].valor:null;
-const msgExist=m=>m==="Acción desconocida."?"Para guardar existencias, pega la versión nueva del Apps Script en tu hoja y publica una nueva versión.":m;
+const msgExist=m=>m==="Acción desconocida."?"Tu hoja de Google todavía no puede guardar inventario: falta pegar la versión nueva del Apps Script y publicarla (Implementar → Administrar implementaciones → editar → Nueva versión).":m;
 const insumo=id=>S.insumos.find(x=>x.id===id);
 const itemDe=(id,extra)=>{const d=insumo(id)||{};return {id,nombre:d.nombre||id,presentacion:d.presentacion||"",...extra}};
-function aplicarExist(lista){
-  const m={};for(const x of lista||[])m[x.id]=x;
-  // lo que aún no se envía se suma encima de lo que dice la hoja
-  for(const id in EX.pend){const c=EX.pend[id].cambio;if(c){const b=m[id]||{id,valor:0};m[id]={...b,valor:Math.max(0,red(b.valor+c)),cuando:"guardando…",por:""}}}
-  EX.mapa=m;
-}
+function aplicarExist(lista){const m={};for(const x of lista||[])m[x.id]=x;EX.mapa=m;EX.cargadas=true;EX.error=null}
 async function cargarExistencias(){
+  const rev=EX.rev;
   try{
     const r=await fetch("/api/existencias",{cache:"no-store"});
     if(r.status===401){pedirLogin();return}
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.error||"El servidor no respondió.");
-    aplicarExist(d.existencias);EX.cargadas=true;EX.error=null;migrarLocales();
-  }catch(e){EX.error=msgExist(e.message)}
+    if(rev!==EX.rev)return; // hubo un guardado mientras tanto: esta lectura ya es vieja
+    aplicarExist(d.existencias);
+  }catch(e){if(rev!==EX.rev)return;EX.error=msgExist(e.message)}
   render();
 }
-async function enviarExist(items){
+// Los guardados van en fila, uno a la vez. Devuelve true solo si la hoja confirmó; si no, deja el motivo en EX.error.
+let filaExist=Promise.resolve();
+function enviarExist(items){const p=filaExist.then(()=>mandarExist(items));filaExist=p;return p}
+async function mandarExist(items){
+  EX.rev++;
   try{
     const r=await fetch("/api/existencias",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items})});
-    if(r.status===401){pedirLogin("Tu sesión terminó. Entra de nuevo.");return false}
+    if(r.status===401){pedirLogin("Tu sesión terminó. Entra de nuevo; tu conteo sigue en este dispositivo.");return false}
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.error||"No se guardó la existencia.");
-    aplicarExist(d.existencias);render();return true;
-  }catch(e){aviso(msgExist(e.message));cargarExistencias();return false}
-}
-function enviarPendiente(id){const p=EX.pend[id];if(!p)return;clearTimeout(p.t);delete EX.pend[id];if(p.cambio)enviarExist([itemDe(id,{cambio:p.cambio,motivo:p.cambio>0?"entrada":"salida"})])}
-// + y − se juntan: varios toques seguidos se guardan como un solo movimiento
-function sumarExist(id,delta){
-  const actual=exVal(id)||0;if(actual+delta<0)return;
-  const p=EX.pend[id]||(EX.pend[id]={cambio:0,t:0});
-  p.cambio=red(p.cambio+delta);
-  EX.mapa[id]={...(EX.mapa[id]||{id}),valor:red(actual+delta),cuando:"guardando…",por:""};
-  render();
-  clearTimeout(p.t);p.t=setTimeout(()=>enviarPendiente(id),900);
-}
-function fijarExist(id,valor){
-  const p=EX.pend[id];if(p){clearTimeout(p.t);delete EX.pend[id]}
-  EX.mapa[id]={...(EX.mapa[id]||{id}),valor,cuando:"guardando…",por:""};render();
-  enviarExist([itemDe(id,{valor,motivo:"ajuste"})]);
-}
-// Si al salir quedan toques sin guardar, se mandan de inmediato.
-function vaciarPendientes(){
-  const items=Object.keys(EX.pend).map(id=>{const p=EX.pend[id];clearTimeout(p.t);return p.cambio?itemDe(id,{cambio:p.cambio,motivo:p.cambio>0?"entrada":"salida"}):null}).filter(Boolean);
-  EX.pend={};
-  if(items.length)fetch("/api/existencias",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({items})}).catch(()=>{});
-}
-window.addEventListener("pagehide",vaciarPendientes);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)vaciarPendientes()});
-// Lo que se había capturado en este navegador se sube una vez como existencia inicial.
-function migrarLocales(){
-  const MARCA="relato-existencias-migradas";
-  try{if(localStorage.getItem(MARCA))return}catch(e){return}
-  const items=[];
-  for(const id in local){const v=local[id].existencia;if(v!=null&&!EX.mapa[id]&&insumo(id))items.push(itemDe(id,{valor:v,motivo:"inicial"}))}
-  const fin=()=>{try{localStorage.setItem(MARCA,"1")}catch(e){}for(const id in local){delete local[id].existencia;if(!Object.keys(local[id]).length)delete local[id]}guardar()};
-  if(!items.length){fin();return}
-  enviarExist(items).then(ok=>{if(ok){fin();aviso(`${items.length} existencias de este dispositivo se guardaron en tu hoja.`)}});
+    aplicarExist(d.existencias);return true;
+  }catch(e){EX.error=msgExist(e.message);return false}
+  finally{EX.rev++}
 }
 
-/* ---------- pestañas: #finanzas · #inventario ---------- */
-const VISTAS=["finanzas","inventario"];
+/* ---------- pestañas: #finanzas · #inventario · #compras ---------- */
+const VISTAS=["finanzas","inventario","compras"];
 function mostrarVista(){
   const v=VISTAS.includes(location.hash.slice(1))?location.hash.slice(1):"finanzas";
   document.body.dataset.vista=v;
@@ -145,17 +122,16 @@ function render(){
   $("#t-tot").textContent=fmt.format(tk.total);
   $("#t-tot-s").textContent=`efectivo ${fmt.format(tk.cash)} · en línea ${fmt.format(tk.online)}`;
   $("#t-cash").textContent=fmt.format(tk.llevar);
-  const conExist=S.insumos.filter(d=>exVal(d.id)!=null).length;
-  $("#t-ins-s").textContent=EX.cargadas?`${conExist} con existencia contada`:"en el Excel";
-  $("#ex-err").textContent=EX.error||"";
-  const cuenta={todos:S.insumos.length,ticket:tk.lineas,sincontar:EX.cargadas?S.insumos.length-conExist:0,agotados:S.insumos.filter(d=>exVal(d.id)===0).length,sinprecio:S.insumos.filter(d=>d.precio==null).length};
-  const CH=[["todos","Todos"],["ticket","En el ticket"],["agotados","En cero"],["sincontar","Sin contar"],["sinprecio","Sin precio"]];
+  $("#t-ins-s").textContent="en el Excel";
+  const cuenta={todos:S.insumos.length,ticket:tk.lineas,agotados:S.insumos.filter(d=>exVal(d.id)===0).length,sinprecio:S.insumos.filter(d=>d.precio==null).length};
+  const CH=[["todos","Todos"],["ticket","En el ticket"],["agotados","En cero"],["sinprecio","Sin precio"]];
   $("#chips").innerHTML=CH.filter(([k])=>k==="todos"||cuenta[k]||S.filtro===k).map(([k,l])=>`<button class="chip" type="button" data-f="${k}" aria-pressed="${S.filtro===k}">${l}<span class="n">${cuenta[k]}</span></button>`).join("");
   const provs=[...new Set(S.insumos.map(d=>d.proveedor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
   const sel=$("#fprov"),cur=sel.value;
   sel.innerHTML='<option value="">Todos los proveedores</option>'+provs.map(p=>`<option value="${esc(p)}">${esc(provNombre(p))}</option>`).join("");
   sel.value=provs.includes(cur)?cur:"";
   renderLista();renderTicket(tk);
+  if(window.Inventario)Inventario.pintar();
 }
 const clave=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 function renderLista(){
@@ -168,22 +144,17 @@ function renderLista(){
   if(S.filtro==="ticket")items=items.filter(d=>val(d.id,"comprar")>0);
   if(S.filtro==="sinprecio")items=items.filter(d=>d.precio==null);
   if(S.filtro==="agotados")items=items.filter(d=>exVal(d.id)===0);
-  if(S.filtro==="sincontar")items=items.filter(d=>exVal(d.id)==null);
   items.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
   if(!items.length){ul.innerHTML='<li class="vacio">Ningún insumo coincide con la búsqueda.</li>';return}
-  // conserva lo que se está escribiendo si llega una actualización a media captura
-  const act=document.activeElement,escribiendo=act&&act.matches&&act.matches("#lista input[data-k]")?{id:act.id,v:act.value,s:act.selectionStart}:null;
-  const sinHoja=!EX.cargadas?" disabled":"";
+  // con una casilla en uso no se redibuja la lista: se perdería lo que se está escribiendo
+  if(document.activeElement&&document.activeElement.matches("#lista input"))return;
   ul.innerHTML=items.map(d=>{
-    const id=d.id,c=val(id,"comprar"),ex=exVal(id),e=EX.mapa[id];
+    const id=d.id,c=val(id,"comprar"),ex=exVal(id);
     const cont=d.cantidad?` (${nf(d.cantidad)} ${esc(d.unidad)})`:"";
     const unit=d.precio!=null&&d.cantidad?` · $${(d.precio/d.cantidad).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:4})}/${esc(d.unidad)}`:"";
-    const step=(k,v,et,dis)=>`<div class="fld"><span>${et}</span><span class="step"><button type="button" data-a="paso" data-k="${k}" data-d="-1" data-id="${id}" aria-label="${et}: uno menos"${dis}>−</button><input id="${k}-${id}" data-k="${k}" data-id="${id}" inputmode="decimal" value="${v==null?"":nf(v)}" placeholder="${k==="comprar"?"0":"—"}" aria-label="${et} de ${esc(d.nombre)}"${dis}><button type="button" data-a="paso" data-k="${k}" data-d="1" data-id="${id}" aria-label="${et}: uno más"${dis}>+</button></span></div>`;
-    const ultima=e&&e.cuando?`<div class="det ultima">Existencia: ${e.cuando==="guardando…"?"guardando…":`${esc(cuandoCorto(e.cuando))}${e.por?" · "+esc(cap(e.por)):""}`}</div>`:"";
-    return `<li class="ins"><div style="min-width:0"><div class="nm">${c>0?'<span class="pill rojo">En el ticket</span>':""}${ex===0?'<span class="pill ambar">En cero</span>':""}${esc(d.nombre)}${d.precio==null?'<span class="tag">Sin precio</span>':""}</div>
-      <div class="det">${esc(d.presentacion||"Sin presentación")}${cont} · <span class="money">${mx(d.precio)}</span> · ${esc(provNombre(d.proveedor))}${unit}</div>${ultima}</div>
-      <div class="ctl">${step("existencia",ex,"En existencia",sinHoja)}${step("comprar",c,"Comprar","")}</div></li>`}).join("");
-  if(escribiendo){const i=document.getElementById(escribiendo.id);if(i){i.value=escribiendo.v;i.focus();try{i.setSelectionRange(escribiendo.s,escribiendo.s)}catch(_){}}}
+    return `<li class="ins"><div style="min-width:0"><div class="nm"><span class="pill rojo" id="pt-${id}"${c>0?"":" hidden"}>En el ticket</span>${ex===0?'<span class="pill ambar">En cero</span>':""}${esc(d.nombre)}${d.precio==null?'<span class="tag">Sin precio</span>':""}</div>
+      <div class="det">${esc(d.presentacion||"Sin presentación")}${cont} · <span class="money">${mx(d.precio)}</span> · ${esc(provNombre(d.proveedor))}${unit}</div></div>
+      <div class="ctl"><span class="det">${ex==null?"Sin contar":`Tienes <b>${nf(ex)}</b>`}</span><div class="fld"><span>Comprar</span><span class="step"><button type="button" data-a="paso" data-d="-1" data-id="${id}" aria-label="Comprar: uno menos">−</button><input id="comprar-${id}" data-id="${id}" inputmode="decimal" value="${ni(c)}" placeholder="0" aria-label="Comprar de ${esc(d.nombre)}"><button type="button" data-a="paso" data-d="1" data-id="${id}" aria-label="Comprar: uno más">+</button></span></div></div></li>`}).join("");
 }
 function renderTicket(tk){
   $("#tk-fecha").textContent=new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
@@ -203,30 +174,36 @@ function renderTicket(tk){
 let avisoT;function aviso(t){const a=$("#aviso");a.textContent=t;a.hidden=false;clearTimeout(avisoT);avisoT=setTimeout(()=>a.hidden=true,3500)}
 $("#lista").addEventListener("click",e=>{
   const b=e.target.closest('button[data-a="paso"]');if(!b)return;
-  const id=b.dataset.id,k=b.dataset.k,d=+b.dataset.d;
-  if(k==="existencia")sumarExist(id,d);
-  else{const v=val(id,k);poner(id,k,v==null?(d>0?1:0):Math.max(0,red(v+d)))}
-  const i=document.getElementById(k+"-"+id);if(i)i.closest(".step").querySelector(`[data-d="${d}"]`).focus();
+  const id=b.dataset.id,d=+b.dataset.d;
+  poner(id,"comprar",Math.max(0,red((val(id,"comprar")||0)+d)));
+  const i=document.getElementById("comprar-"+id);if(i)i.closest(".step").querySelector(`[data-d="${d}"]`).focus();
+});
+// se guarda en cada tecla; al salir de la casilla solo se acomoda el número
+$("#lista").addEventListener("input",e=>{
+  const id=e.target.dataset.id,v=leerNum(e.target.value);if(Number.isNaN(v))return;
+  poner(id,"comprar",v);document.getElementById("pt-"+id).hidden=!(v>0);
 });
 $("#lista").addEventListener("change",e=>{
-  const i=e.target.closest("input[data-k]");if(!i)return;
-  const id=i.dataset.id,k=i.dataset.k,actual=k==="existencia"?exVal(id):val(id,k);
-  const raw=i.value.trim().replace(",",".");const v=raw===""?null:parseFloat(raw);
-  if(raw!==""&&!(v>=0)){i.value=nf(actual);aviso("Escribe un número de 0 en adelante.");return}
-  if(k==="existencia"){if(v==null||red(v)===actual){i.value=nf(actual);return}fijarExist(id,red(v));aviso(`Conteo de ${(insumo(id)||{}).nombre||"insumo"}: ${nf(red(v))}.`);return}
-  poner(id,k,v==null?null:red(v));
+  if(Number.isNaN(leerNum(e.target.value)))aviso("Escribe un número de 0 en adelante.");
+  e.target.value=ni(val(e.target.dataset.id,"comprar"));
 });
-$("#lista").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input[data-k]"))e.target.blur()});
+$("#lista").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input"))e.target.blur()});
 $("#tk").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]");if(!b)return;
   if(b.dataset.a==="tq"){const id=b.dataset.id;poner(id,"comprar",Math.max(0,red((val(id,"comprar")||0)+(+b.dataset.d))))}
   if(b.dataset.a==="comprado"){
-    if(!EX.cargadas){aviso(EX.error||"Las existencias aún no cargan de tu hoja.");return}
+    if(!EX.cargadas){aviso(EX.error||"El inventario aún no carga de tu hoja.");return}
+    if(S.sumando)return;
     const p=b.dataset.p,lineas=armarTicket().por[p]||[];
-    lineas.forEach(i=>{const o=local[i.id]||{};delete o.comprar;if(Object.keys(o).length)local[i.id]=o;else delete local[i.id];
-      EX.mapa[i.id]={...(EX.mapa[i.id]||{id:i.id}),valor:red((exVal(i.id)||0)+i.q),cuando:"guardando…",por:""}});
-    guardar();render();
-    enviarExist(lineas.map(i=>itemDe(i.id,{cambio:i.q,motivo:"compra"}))).then(ok=>{if(ok)aviso(`Compra de ${provNombre(p)} sumada a existencias.`)});
+    S.sumando=true;b.disabled=true;b.textContent="Sumando…";
+    enviarExist(lineas.map(i=>itemDe(i.id,{cambio:i.q,motivo:"compra"}))).then(ok=>{
+      S.sumando=false;
+      // sale del ticket solo cuando la hoja confirmó
+      if(ok)lineas.forEach(i=>{poner(i.id,"comprar",Math.max(0,red((val(i.id,"comprar")||0)-i.q)));if(window.Inventario)Inventario.sumarCompra(i.id,i.q)});
+      render();
+      if(ok)aviso(`Compra de ${provNombre(p)} sumada a tu inventario.`);
+      else{aviso("No se confirmó la compra. Revisa Inventario antes de sumarla otra vez.");cargarExistencias()}
+    });
   }
 });
 $("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;S.filtro=b.dataset.f;render()});

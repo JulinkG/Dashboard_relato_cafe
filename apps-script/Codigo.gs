@@ -98,18 +98,30 @@ const ACCIONES = {
   // items: [{ id, nombre, presentacion, cambio | valor, motivo }]. `cambio` suma o resta; `valor` fija el conteo.
   inventario(b) {
     const h = hoja("exist");
-    const log = hoja("invmov");
     const sello = b.fecha + " " + b.hora;
-    (b.items || []).forEach((it) => {
-      let fila = buscar(h, 1, it.id);
-      if (!fila) fila = nuevaFila(h, [txt(it.id), it.nombre, 0, it.presentacion || "", "", ""]);
-      const actual = Number(h.getRange(fila, 3).getValue()) || 0;
-      const nuevo = Math.max(0, Math.round((it.valor != null ? Number(it.valor) : actual + Number(it.cambio || 0)) * 100) / 100);
-      const presentacion = it.presentacion || h.getRange(fila, 4).getValue() || "";
-      h.getRange(fila, 2, 1, 5).setValues([[it.nombre, nuevo, presentacion, b.por, txt(sello)]]);
-      const cambio = Math.round((nuevo - actual) * 100) / 100;
-      if (cambio !== 0 || it.valor != null) log.appendRow([txt(b.fecha), txt(b.hora), txt(it.id), it.nombre, cambio, nuevo, it.motivo || "", b.por]);
+    // Se lee la pestaña una sola vez: un conteo completo se guarda en segundos.
+    const mapa = {};
+    let ultima = 1;
+    filas("exist").forEach((r, i) => {
+      ultima = i + 2;
+      const id = texto(r[0]);
+      if (id && !mapa[id]) mapa[id] = { fila: i + 2, valor: Number(r[2]) || 0, presentacion: r[3] };
     });
+    const log = [];
+    (b.items || []).forEach((it) => {
+      const m = mapa[it.id] || (mapa[it.id] = { fila: ++ultima, valor: 0, presentacion: "" });
+      const nuevo = Math.max(0, Math.round((it.valor != null ? Number(it.valor) : m.valor + Number(it.cambio || 0)) * 100) / 100);
+      const cambio = Math.round((nuevo - m.valor) * 100) / 100;
+      m.valor = nuevo;
+      m.presentacion = it.presentacion || m.presentacion || "";
+      escribir(h, m.fila, [[txt(it.id), it.nombre, nuevo, m.presentacion, b.por, txt(sello)]]);
+      if (cambio !== 0 || it.valor != null) log.push([txt(b.fecha), txt(b.hora), txt(it.id), it.nombre, cambio, nuevo, it.motivo || "", b.por]);
+    });
+    if (log.length) {
+      const l = hoja("invmov");
+      escribir(l, l.getLastRow() + 1, log);
+    }
+    SpreadsheetApp.flush();
     return { existencias: leerExistencias() };
   },
 
@@ -222,6 +234,13 @@ function filaDelDia(h, fecha, crear) {
 function nuevaFila(h, valores) {
   h.appendRow(valores);
   return h.getLastRow();
+}
+
+// Escribe filas completas desde `fila`; agrega renglones si la hoja ya no tiene.
+function escribir(h, fila, valores) {
+  const faltan = fila + valores.length - 1 - h.getMaxRows();
+  if (faltan > 0) h.insertRowsAfter(h.getMaxRows(), faltan);
+  h.getRange(fila, 1, valores.length, valores[0].length).setValues(valores);
 }
 
 // Guarda como texto (el apóstrofo evita que Sheets convierta "2026-12-03" o "9:44 p.m." en fecha u hora).

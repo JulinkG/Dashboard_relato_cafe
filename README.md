@@ -1,6 +1,6 @@
 # Dashboard Relato café
 
-Control del negocio de Relato café con dos pestañas: **Finanzas** e **Inventario**.
+Control del negocio de Relato café con tres pestañas: **Finanzas**, **Inventario** y **Compras**.
 
 ## Finanzas
 
@@ -22,15 +22,21 @@ Control del negocio de Relato café con dos pestañas: **Finanzas** e **Inventar
 
 ## Inventario
 
+- **Cuánto tengo:** se captura la cantidad de cada insumo (en presentaciones de compra) y se guarda con
+  **Guardar inventario** en la hoja de Google (pestaña *Existencias*), compartida entre dispositivos.
+  Lo capturado sin guardar se conserva en el navegador y solo se borra cuando la hoja confirma el guardado.
+- **Valor del inventario** = existencia × precio de compra del Excel (los insumos sin precio no suman).
+- Cada cambio queda en la pestaña *Entradas y salidas* con fecha, hora, cambio, existencia, motivo y quién
+  lo anotó. La existencia también se puede corregir a mano en la hoja.
+- Requiere que el Apps Script publicado sea la versión actual de `apps-script/Codigo.gs` (paso 4).
+
+## Compras
+
 - **Catálogo:** se lee de la hoja **Insumos** del Excel en Google Drive (nombre, unidad, presentación,
   contenido, precio y proveedor). Para agregar o quitar insumos, o cambiar precios, se edita el Excel.
   El dashboard lo vuelve a leer al abrirse, cada 5 minutos y con "Actualizar desde Excel".
-- **En existencia:** control de inventario compartido, guardado en la hoja de Google (pestaña
-  *Existencias*). **+** y **−** suman o restan (varios toques seguidos se guardan como un solo movimiento),
-  escribir un número lo toma como conteo real, y "Ya lo compré" en el ticket suma lo comprado. Cada cambio
-  queda en la pestaña *Entradas y salidas* con fecha, hora, cambio, existencia, motivo y quién lo anotó.
-  La existencia también se puede corregir a mano en la hoja.
-- **Comprar:** borrador del ticket, guardado en el navegador de cada dispositivo.
+- **Comprar:** borrador del ticket, guardado en el navegador de cada dispositivo. "Ya lo compré" suma lo
+  comprado al inventario.
 - **Ticket:** agrupa por proveedor, separa efectivo (con 10 % de colchón) de Mercado Libre y se envía por
   correo con [Resend](https://resend.com). Los precios del correo se toman del Excel al momento de enviar.
 - **Login:** usuario y contraseña definidos en Vercel (`DASHBOARD_USUARIOS`). La sesión dura 30 días en
@@ -40,11 +46,12 @@ Control del negocio de Relato café con dos pestañas: **Finanzas** e **Inventar
 ## Estructura
 
 ```
-index.html          Página con las dos pestañas (sin build)
+index.html          Página con las tres pestañas (sin build)
 assets/marca.css    Paleta, tipografía y componentes de la marca
 assets/imagenes.css Stickers oficiales en data URI
-assets/finanzas.css Pestañas y vista de Finanzas
-assets/app.js       Sesión, pestañas e Inventario
+assets/finanzas.css Pestañas, Finanzas e Inventario
+assets/app.js       Sesión, pestañas, existencias y Compras
+assets/inventario.js Inventario: conteo y guardado
 assets/finanzas.js  Finanzas: día, cierre, neta, mes y costos fijos
 api/_excel.js       Descarga el Excel: Insumos, y food cost con Productos, Recetas y Parámetros
 api/_hoja.js        Llama al Apps Script de la hoja de Finanzas

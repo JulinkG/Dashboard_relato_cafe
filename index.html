@@ -40,6 +40,7 @@
 <nav class="pestanas in" aria-label="Secciones">
   <a class="pestana" href="#finanzas" data-vista="finanzas">Finanzas</a>
   <a class="pestana" href="#inventario" data-vista="inventario">Inventario</a>
+  <a class="pestana" href="#compras" data-vista="compras">Compras</a>
 </nav>
 
 <div class="wrap in vista" id="vista-finanzas" data-vista="finanzas">
@@ -134,6 +135,24 @@
 
 <div class="wrap in vista" id="vista-inventario" data-vista="inventario">
   <div class="tiles" aria-live="polite">
+    <div class="tile destacado"><span class="k">Valor del inventario</span><span class="v" id="i-valor">—</span><span class="s" id="i-valor-s">a precio de compra</span></div>
+    <div class="tile"><span class="k">Contados</span><span class="v" id="i-cont">—</span><span class="s" id="i-cont-s">de tus insumos</span></div>
+    <div class="tile"><span class="k">En cero</span><span class="v" id="i-cero">—</span><span class="s">insumos agotados</span></div>
+    <div class="tile"><span class="k">Último guardado</span><span class="v chico" id="i-ult">—</span><span class="s" id="i-ult-s">en tu hoja de Google</span></div>
+  </div>
+  <section class="cat" aria-labelledby="h-inv">
+    <div class="sh"><h2 id="h-inv">Cuánto tengo</h2></div>
+    <div class="tools"><input id="i-q" type="search" placeholder="Buscar insumo" aria-label="Buscar insumo" autocomplete="off"></div>
+    <div class="chips" id="i-chips" role="group" aria-label="Filtrar"></div>
+    <p class="hint">Escribe cuántas presentaciones de compra tienes (cajas, bolsas, paquetes; se vale 0.5) y toca <b>Guardar inventario</b>. Mientras no guardes, tu conteo se queda en este dispositivo aunque cierres la página.</p>
+    <p class="estado err" id="i-err" role="alert"></p>
+    <ul class="lista" id="i-lista"><li class="vacio">Leyendo el Excel de costeo…</li></ul>
+    <div class="barra-guardar" id="i-barra" hidden><span id="i-pend"></span><button class="b" id="i-guardar" type="button">Guardar inventario</button></div>
+  </section>
+</div>
+
+<div class="wrap in vista" id="vista-compras" data-vista="compras">
+  <div class="tiles" aria-live="polite">
     <div class="tile"><span class="k">Insumos</span><span class="v" id="t-ins">—</span><span class="s" id="t-ins-s">en el Excel</span></div>
     <div class="tile"><span class="k">En el ticket</span><span class="v" id="t-com">—</span><span class="s" id="t-com-s">insumos por comprar</span></div>
     <div class="tile"><span class="k">Total del ticket</span><span class="v" id="t-tot">—</span><span class="s" id="t-tot-s">efectivo y en línea</span></div>
@@ -148,8 +167,7 @@
         <select id="fprov" aria-label="Filtrar por proveedor"><option value="">Todos los proveedores</option></select>
       </div>
       <div class="chips" id="chips" role="group" aria-label="Filtrar"></div>
-      <p class="hint">Se cuenta en presentaciones de compra (cajas, bolsas, paquetes). <b>En existencia</b> se guarda en tu hoja de Google y se ve igual en todos los dispositivos: + y − suman o restan, y si escribes un número queda como conteo real. <b>Comprar</b> es el borrador del ticket de este dispositivo. Para agregar o quitar insumos, o cambiar precios, edita la hoja Insumos del Excel.</p>
-      <p class="estado err" id="ex-err" aria-live="polite"></p>
+      <p class="hint"><b>Comprar</b> es el borrador del ticket de este dispositivo, en presentaciones de compra. Lo que tienes se captura en <a href="#inventario">Inventario</a>. Para agregar o quitar insumos, o cambiar precios, edita la hoja Insumos del Excel.</p>
       <ul class="lista" id="lista"><li class="vacio">Leyendo el Excel de costeo…</li></ul>
     </section>
 
@@ -171,5 +189,6 @@
 <div id="aviso" hidden role="status"></div>
 <script src="/assets/app.js"></script>
 <script src="/assets/finanzas.js"></script>
+<script src="/assets/inventario.js"></script>
 </body>
 </html>
