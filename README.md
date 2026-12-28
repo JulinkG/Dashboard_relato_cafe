@@ -22,7 +22,10 @@ Control del negocio de Relato café con tres pestañas: **Finanzas**, **Inventar
 
 ## Inventario
 
-- **Cuánto tengo:** se captura la cantidad de cada insumo (en presentaciones de compra) y se guarda con
+- **Panel:** valor total, insumos contados y en cero, lo que se está acabando (1 presentación o menos, con
+  botón para pasarlo al ticket), los 8 insumos que más valen y el valor por proveedor. Incluye lo capturado
+  que falta por guardar, y lo avisa.
+- **Contar:** se captura la cantidad de cada insumo (en presentaciones de compra) y se guarda con
   **Guardar inventario** en la hoja de Google (pestaña *Existencias*), compartida entre dispositivos.
   Lo capturado sin guardar se conserva en el navegador y solo se borra cuando la hoja confirma el guardado.
 - **Valor del inventario** = existencia × precio de compra del Excel (los insumos sin precio no suman).
