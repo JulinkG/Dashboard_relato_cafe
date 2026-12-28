@@ -22,9 +22,9 @@ Control del negocio de Relato café con tres pestañas: **Finanzas**, **Inventar
 
 ## Inventario
 
-- **Panel:** unidades en existencia, insumos contados y en cero, lo que se está acabando (1 unidad o menos,
-  con botón para pasarlo al ticket) y lo que hay de cada insumo. Solo cantidades: los costos van en Compras.
-  Incluye lo capturado que falta por guardar, y lo avisa.
+- **Panel (Mi alacena):** todos los insumos como frascos que se llenan según sus unidades. Se busca, se
+  ordena y al tocar un frasco se ve su detalle y se le suman o restan unidades. Incluye lo capturado que
+  falta por guardar (etiqueta amarilla).
 - **Contar:** se captura cuántas unidades hay de cada insumo (la unidad la define el
   equipo, por ejemplo bolsitas; no depende de la presentación de compra) y se guarda con
   **Guardar inventario** en la hoja de Google (pestaña *Existencias*), compartida entre dispositivos.

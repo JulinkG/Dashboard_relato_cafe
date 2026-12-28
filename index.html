@@ -142,10 +142,13 @@
   </div>
   <div class="modos" role="group" aria-label="Ver o contar"><button class="modo" type="button" data-m="panel" aria-pressed="true">Panel</button><button class="modo" type="button" data-m="contar" aria-pressed="false">Contar</button></div>
   <p class="estado err" id="i-err" role="alert"></p>
-  <div id="i-panel" class="panel">
-    <section class="form" aria-labelledby="h-poco"><p class="k">Atención</p><h3 id="h-poco">Se está acabando</h3><p class="fine">Insumos con 1 unidad o menos.</p><div id="p-poco"></div></section>
-    <section class="form" aria-labelledby="h-top"><p class="k">En unidades</p><h3 id="h-top">Lo que tengo</h3><div id="p-top"></div></section>
-  </div>
+  <section class="cat" id="i-panel" aria-labelledby="h-alacena">
+    <div class="sh"><h2 id="h-alacena">Mi alacena</h2></div>
+    <div class="tools"><input id="a-q" type="search" placeholder="Buscar insumo" aria-label="Buscar en la alacena" autocomplete="off"></div>
+    <div class="chips" id="a-orden" role="group" aria-label="Ordenar"><button class="chip" type="button" data-o="mas" aria-pressed="true">Más primero</button><button class="chip" type="button" data-o="menos" aria-pressed="false">Menos primero</button><button class="chip" type="button" data-o="az" aria-pressed="false">A–Z</button></div>
+    <p class="hint" id="a-nota"></p>
+    <div class="alacena" id="alacena"></div>
+  </section>
   <section class="cat" id="i-contar" aria-labelledby="h-inv" hidden>
     <div class="sh"><h2 id="h-inv">Cuánto tengo</h2></div>
     <div class="tools"><input id="i-q" type="search" placeholder="Buscar insumo" aria-label="Buscar insumo" autocomplete="off"></div>
