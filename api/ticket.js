@@ -48,7 +48,7 @@ function html(tk, fecha) {
     ps.map((p) =>
       `<tr><td colspan="3" style="padding:16px 8px 4px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#5B4840;font-weight:bold">${esc(nombreProveedor(p))}</td></tr>` +
       tk.por[p].map((i) =>
-        `<tr><td ${td} width="44"><b>${nf(i.q)} ×</b></td><td ${td}><span style="font-family:Georgia,serif;font-weight:bold">${esc(i.nombre)}</span> <span style="color:#5B4840">${esc(i.pres)}${i.existencia != null ? ` · hay ${nf(i.existencia)}` : ""}</span></td><td ${td} align="right"><b>${i.t == null ? "sin precio" : fmt.format(i.t)}</b></td></tr>`
+        `<tr><td ${td} width="44"><b>${nf(i.q)} ×</b></td><td ${td}><span style="font-family:Georgia,serif;font-weight:bold">${esc(i.nombre)}</span> <span style="color:#5B4840">${esc(i.pres)}${i.existencia != null ? ` · hay ${nf(i.existencia)} en inventario` : ""}</span></td><td ${td} align="right"><b>${i.t == null ? "sin precio" : fmt.format(i.t)}</b></td></tr>`
       ).join("")
     ).join("");
   const fila = (a, b, big) =>

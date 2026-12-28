@@ -48,11 +48,11 @@ function panel(){
     return;
   }
   const tengo=cont.filter(d=>actual(d.id)>0).sort((a,b)=>actual(b.id)-actual(a.id)||a.nombre.localeCompare(b.nombre,"es"));
-  $("#p-top").innerHTML=tengo.length?`<ul class="barras">${tengo.slice(0,10).map(d=>`<li><div class="bt"><span>${esc(d.nombre)}${d.presentacion?` <small>${esc(d.presentacion)}</small>`:""}</span><b>${nf(actual(d.id))}</b></div><i style="width:${(actual(d.id)/actual(tengo[0].id)*100).toFixed(2)}%" aria-hidden="true"></i></li>`).join("")}</ul>${tengo.length>10?`<button class="lnk" type="button" data-todo>Ver los ${tengo.length}</button>`:""}`
+  $("#p-top").innerHTML=tengo.length?`<ul class="barras">${tengo.slice(0,10).map(d=>`<li><div class="bt"><span>${esc(d.nombre)}</span><b>${nf(actual(d.id))}</b></div><i style="width:${(actual(d.id)/actual(tengo[0].id)*100).toFixed(2)}%" aria-hidden="true"></i></li>`).join("")}</ul>${tengo.length>10?`<button class="lnk" type="button" data-todo>Ver los ${tengo.length}</button>`:""}`
     :'<p class="mano">Todo lo contado está en cero.</p>';
   const poco=S.insumos.filter(FILTROS.poco[1]).sort((a,b)=>actual(a.id)-actual(b.id)||a.nombre.localeCompare(b.nombre,"es"));
   $("#p-poco").innerHTML=poco.length?`<ul class="poco">${poco.slice(0,8).map(d=>{const v=actual(d.id);
-    return `<li><span>${esc(d.nombre)}<small>${v===0?"Agotado":`Queda ${nf(v)}`}${d.presentacion?" · "+esc(d.presentacion):""}</small></span>${val(d.id,"comprar")>0?'<span class="pill rojo">En el ticket</span>':`<button class="btk" type="button" data-t="${d.id}" aria-label="Agregar ${esc(d.nombre)} al ticket">Al ticket</button>`}</li>`}).join("")}</ul>${poco.length>8?`<button class="lnk" type="button" data-poco>Ver los ${poco.length}</button>`:""}`
+    return `<li><span>${esc(d.nombre)}<small>${v===0?"Agotado":`Queda ${nf(v)}`}</small></span>${val(d.id,"comprar")>0?'<span class="pill rojo">En el ticket</span>':`<button class="btk" type="button" data-t="${d.id}" aria-label="Agregar ${esc(d.nombre)} al ticket">Al ticket</button>`}</li>`}).join("")}</ul>${poco.length>8?`<button class="lnk" type="button" data-poco>Ver los ${poco.length}</button>`:""}`
     :'<p class="mano">Todo lo contado tiene más de 1.</p>';
 }
 function verModo(m){
@@ -71,12 +71,12 @@ function pintarFila(d){
 function lista(forzar){
   const ul=$("#i-lista"),b=clave(q.trim());
   const items=S.insumos.filter(d=>FILTROS[filtro][1](d)&&(!b||clave(d.nombre).includes(b)||clave(d.proveedor||"").includes(b))).sort((x,y)=>x.nombre.localeCompare(y.nombre,"es"));
-  const firma=JSON.stringify(items.map(d=>[d.id,d.nombre,d.presentacion,d.cantidad,d.unidad]));
+  const firma=JSON.stringify(items.map(d=>[d.id,d.nombre]));
   // con el foco dentro de la lista nunca se redibuja: solo se actualizan los textos
   if(forzar||!dibujado||firma!==dibujado&&!ul.contains(document.activeElement)){
     dibujado=firma;
     ul.innerHTML=items.map(d=>`<li class="ins"><div style="min-width:0"><div class="nm">${esc(d.nombre)}<span class="pill ambar" hidden>Sin guardar</span></div>
-      <div class="det">${esc(d.presentacion||"Sin presentación")}${d.cantidad?` (${nf(d.cantidad)} ${esc(d.unidad)})`:""} · <span class="inv-est"></span></div></div>
+      <div class="det inv-est"></div></div>
       <div class="ctl"><span class="step"><button type="button" data-d="-1" data-id="${d.id}" aria-label="${esc(d.nombre)}: uno menos">−</button><input id="inv-${d.id}" data-id="${d.id}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="—" aria-label="Cuánto tengo de ${esc(d.nombre)}"><button type="button" data-d="1" data-id="${d.id}" aria-label="${esc(d.nombre)}: uno más">+</button></span></div></li>`).join("")
       ||`<li class="vacio">${S.insumos.length?"Ningún insumo coincide.":S.cargado?"El Excel no trajo insumos. Toca “Actualizar desde Excel”.":"Leyendo el Excel de costeo…"}</li>`;
     if(!S.insumos.length)dibujado="";
@@ -130,6 +130,5 @@ $("#i-q").addEventListener("input",e=>{q=e.target.value;lista(true)});
 $("#i-guardar").addEventListener("click",guardarTodo);
 if(document.body.dataset.sesion==="si")pintar();
 
-// una compra ya sumada en la hoja también se suma al conteo que esté por guardar
-return {pintar,sumarCompra(id,n){if(conteo[id]!=null)anotar(id,red(conteo[id]+n))}};
+return {pintar};
 })();

@@ -25,7 +25,8 @@ Control del negocio de Relato café con tres pestañas: **Finanzas**, **Inventar
 - **Panel:** unidades en existencia, insumos contados y en cero, lo que se está acabando (1 unidad o menos,
   con botón para pasarlo al ticket) y lo que hay de cada insumo. Solo cantidades: los costos van en Compras.
   Incluye lo capturado que falta por guardar, y lo avisa.
-- **Contar:** se captura cuántas unidades hay de cada insumo (una unidad = una presentación de compra) y se guarda con
+- **Contar:** se captura cuántas unidades hay de cada insumo (la unidad la define el
+  equipo, por ejemplo bolsitas; no depende de la presentación de compra) y se guarda con
   **Guardar inventario** en la hoja de Google (pestaña *Existencias*), compartida entre dispositivos.
   Lo capturado sin guardar se conserva en el navegador y solo se borra cuando la hoja confirma el guardado.
 - Cada cambio queda en la pestaña *Entradas y salidas* con fecha, hora, cambio, existencia, motivo y quién
@@ -37,8 +38,8 @@ Control del negocio de Relato café con tres pestañas: **Finanzas**, **Inventar
 - **Catálogo:** se lee de la hoja **Insumos** del Excel en Google Drive (nombre, unidad, presentación,
   contenido, precio y proveedor). Para agregar o quitar insumos, o cambiar precios, se edita el Excel.
   El dashboard lo vuelve a leer al abrirse, cada 5 minutos y con "Actualizar desde Excel".
-- **Comprar:** borrador del ticket, guardado en el navegador de cada dispositivo. "Ya lo compré" suma lo
-  comprado al inventario.
+- **Comprar:** borrador del ticket, guardado en el navegador de cada dispositivo. "Ya lo compré" lo
+  quita del ticket; el inventario solo cambia en Contar.
 - **Ticket:** agrupa por proveedor, separa efectivo (con 10 % de colchón) de Mercado Libre y se envía por
   correo con [Resend](https://resend.com). Los precios del correo se toman del Excel al momento de enviar.
 - **Login:** usuario y contraseña definidos en Vercel (`DASHBOARD_USUARIOS`). La sesión dura 30 días en

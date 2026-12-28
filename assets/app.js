@@ -37,7 +37,7 @@ const EX={mapa:{},cargadas:false,error:null,rev:0};
 const exVal=id=>EX.mapa[id]?EX.mapa[id].valor:null;
 const msgExist=m=>m==="Acción desconocida."?"Tu hoja de Google todavía no puede guardar inventario: falta pegar la versión nueva del Apps Script y publicarla (Implementar → Administrar implementaciones → editar → Nueva versión).":m;
 const insumo=id=>S.insumos.find(x=>x.id===id);
-const itemDe=(id,extra)=>{const d=insumo(id)||{};return {id,nombre:d.nombre||id,presentacion:d.presentacion||"",...extra}};
+const itemDe=(id,extra)=>({id,nombre:(insumo(id)||{}).nombre||id,...extra});
 function aplicarExist(lista){const m={};for(const x of lista||[])m[x.id]=x;EX.mapa=m;EX.cargadas=true;EX.error=null}
 async function cargarExistencias(){
   const rev=EX.rev;
@@ -154,7 +154,7 @@ function renderLista(){
     const unit=d.precio!=null&&d.cantidad?` · $${(d.precio/d.cantidad).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:4})}/${esc(d.unidad)}`:"";
     return `<li class="ins"><div style="min-width:0"><div class="nm"><span class="pill rojo" id="pt-${id}"${c>0?"":" hidden"}>En el ticket</span>${ex===0?'<span class="pill ambar">En cero</span>':""}${esc(d.nombre)}${d.precio==null?'<span class="tag">Sin precio</span>':""}</div>
       <div class="det">${esc(d.presentacion||"Sin presentación")}${cont} · <span class="money">${mx(d.precio)}</span> · ${esc(provNombre(d.proveedor))}${unit}</div></div>
-      <div class="ctl"><span class="det">${ex==null?"Sin contar":`Tienes <b>${nf(ex)}</b>`}</span><div class="fld"><span>Comprar</span><span class="step"><button type="button" data-a="paso" data-d="-1" data-id="${id}" aria-label="Comprar: uno menos">−</button><input id="comprar-${id}" data-id="${id}" inputmode="decimal" value="${ni(c)}" placeholder="0" aria-label="Comprar de ${esc(d.nombre)}"><button type="button" data-a="paso" data-d="1" data-id="${id}" aria-label="Comprar: uno más">+</button></span></div></div></li>`}).join("");
+      <div class="ctl"><span class="det">${ex==null?"Sin contar":`Tienes <b>${nf(ex)}</b> ${ex===1?"unidad":"unidades"}`}</span><div class="fld"><span>Comprar</span><span class="step"><button type="button" data-a="paso" data-d="-1" data-id="${id}" aria-label="Comprar: uno menos">−</button><input id="comprar-${id}" data-id="${id}" inputmode="decimal" value="${ni(c)}" placeholder="0" aria-label="Comprar de ${esc(d.nombre)}"><button type="button" data-a="paso" data-d="1" data-id="${id}" aria-label="Comprar: uno más">+</button></span></div></div></li>`}).join("");
 }
 function renderTicket(tk){
   $("#tk-fecha").textContent=new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
@@ -162,7 +162,7 @@ function renderTicket(tk){
   if(!tk.lineas){el.innerHTML='<p class="mano">Hoy no falta nada en la alacena.</p><p class="fine">Usa “Comprar” en cada insumo para agregarlo al ticket.</p>';return}
   const bloque=p=>`<div class="prov"><div class="ph"><h4>${esc(provNombre(p))}</h4><span class="money">${fmt.format(tk.por[p].reduce((x,i)=>x+(i.t||0),0))}</span></div>
     ${tk.por[p].map(i=>`<div class="row"><span class="q"><button type="button" data-a="tq" data-d="-1" data-id="${i.id}" aria-label="Uno menos de ${esc(i.nombre)}">−</button><span>${nf(i.q)}</span><button type="button" data-a="tq" data-d="1" data-id="${i.id}" aria-label="Uno más de ${esc(i.nombre)}">+</button></span><span class="who">${esc(i.nombre)} <small>${esc(i.pres)}</small></span><span class="money">${i.t==null?"sin precio":fmt.format(i.t)}</span></div>`).join("")}
-    <div class="acts"><button class="lnk" type="button" data-a="comprado" data-p="${esc(p)}">Ya lo compré: sumar a existencia</button></div></div>`;
+    <div class="acts"><button class="lnk" type="button" data-a="comprado" data-p="${esc(p)}">Ya lo compré: quitar del ticket</button></div></div>`;
   let h="";
   if(tk.cashP.length)h+=`<div class="grp"><h3>En tienda · efectivo</h3>${tk.cashP.map(bloque).join("")}<div class="cash"><div class="l"><span>Subtotal</span><span class="money">${fmt.format(tk.cash)}</span></div><div class="l"><span>Colchón 10% por cambios de precio</span><span class="money">${fmt.format(tk.colchon)}</span></div><div class="l big"><span>Lleva en efectivo</span><span class="money">${fmt.format(tk.llevar)}</span></div></div></div>`;
   if(tk.onP.length)h+=`<div class="grp online"><h3>Mercado Libre · pago en línea</h3>${tk.onP.map(bloque).join("")}<div class="l2"><span>Total en línea</span><span class="money">${fmt.format(tk.online)}</span></div><p class="fine">Pídelo hoy: tarda días en llegar.</p></div>`;
@@ -192,18 +192,10 @@ $("#tk").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]");if(!b)return;
   if(b.dataset.a==="tq"){const id=b.dataset.id;poner(id,"comprar",Math.max(0,red((val(id,"comprar")||0)+(+b.dataset.d))))}
   if(b.dataset.a==="comprado"){
-    if(!EX.cargadas){aviso(EX.error||"El inventario aún no carga de tu hoja.");return}
-    if(S.sumando)return;
-    const p=b.dataset.p,lineas=armarTicket().por[p]||[];
-    S.sumando=true;b.disabled=true;b.textContent="Sumando…";
-    enviarExist(lineas.map(i=>itemDe(i.id,{cambio:i.q,motivo:"compra"}))).then(ok=>{
-      S.sumando=false;
-      // sale del ticket solo cuando la hoja confirmó
-      if(ok)lineas.forEach(i=>{poner(i.id,"comprar",Math.max(0,red((val(i.id,"comprar")||0)-i.q)));if(window.Inventario)Inventario.sumarCompra(i.id,i.q)});
-      render();
-      if(ok)aviso(`Compra de ${provNombre(p)} sumada a tu inventario.`);
-      else{aviso("No se confirmó la compra. Revisa Inventario antes de sumarla otra vez.");cargarExistencias()}
-    });
+    // no toca el inventario: se compra por presentación y se cuenta por unidad (bolsitas)
+    const p=b.dataset.p;
+    (armarTicket().por[p]||[]).forEach(i=>poner(i.id,"comprar",0));
+    aviso(`${provNombre(p)}: comprado. Agrega tus unidades en Inventario.`);
   }
 });
 $("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;S.filtro=b.dataset.f;render()});
